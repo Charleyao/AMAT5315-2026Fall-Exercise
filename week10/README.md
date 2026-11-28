@@ -269,3 +269,102 @@ The script reads only the saved evidence and:
 
 The report is written to `runs/boundary64/verification.json` (Git-ignored).
 
+### Temperature sweep, peak refinement, and Tc extrapolation
+
+`sweep_boundary.py` performs the Part 2 temperature study with the verified
+solver. It runs strictly sequentially (the solver uses `Par::Seq`) and is
+resumable.
+
+**Environment:** Rust 1.98.1 (`cargo build --release --bin thermo`), Python
+3.14 with NumPy 2.5.4. Peak memory of the largest run (`L=64`, `chi=32`) was
+about 12 MB.
+
+**Settings:**
+
+| Stage | L | chi | K range | c_V step h |
+|---|---|---|---|---|
+| coarse sweep | 16, 32, 64 | 16 | 0.40 … 0.50, step 0.0025 (41 points) | 0.0025 |
+| refinement | 16, 32, 64 | 16 and 32 | 9 points, step 0.00125, centred on the coarse peak | 0.00125 |
+| wider-step check | 16, 32, 64 | 32 | every other refined sample (step 0.0025) | 0.0025 |
+
+Specific heat per spin: `c_V(K; h) = K² [g(K+h) − 2g(K) + g(K−h)] / h²`, with
+`g = logZ/L²`. Peaks are located with a three-point parabola in `K` and
+converted with `T_peak = 1/K_peak`.
+
+**Reproduce:**
+
+```sh
+cd week10
+cargo build --release --bin thermo      # or: cargo install --path .
+../week6/.venv/bin/python sweep_boundary.py
+```
+
+Every case is cached under `runs/sweep/cases/<tag>/` (`evidence.json`,
+`mps.json`). Before reuse, a cached case is re-validated: model/settings must
+match and `g` must be reproducible from the saved final tensors, boundary
+vector and normalization scales to < 1e-8. Progress is saved to
+`runs/sweep/results.json` after every case; an interrupted run resumes without
+repeating validated cases (a second invocation reported 177 cache reuses and 0
+reruns).
+
+#### Coarse peaks
+
+| L | K_peak | T_peak | c_V,max |
+|---|---|---|---|
+| 16 | 0.477500 | 2.094240838 | 1.115338844 |
+| 32 | 0.460000 | 2.173913043 | 1.386318237 |
+| 64 | 0.450000 | 2.222222222 | 1.681416494 |
+
+#### Refined peaks
+
+| L | chi=16, h=0.00125 | chi=32, h=0.00125 | chi=32, h=0.0025 |
+|---|---|---|---|
+| 16 | 2.093104912 | 2.093104913 | 2.093074661 |
+| 32 | 2.179676209 | 2.179676246 | 2.179655128 |
+| 64 | 2.224219480 | 2.224220423 | 2.224194294 |
+
+All parabola curvatures are negative (genuine maxima). Peak changes:
+
+| L | relative change chi=16 → 32 | relative change h=0.00125 → 0.0025 |
+|---|---|---|
+| 16 | 0.0000 % | 0.0014 % |
+| 32 | 0.0000 % | 0.0010 % |
+| 64 | 0.0000 % | 0.0012 % |
+
+Both are far inside the 1 % target.
+
+#### Tc extrapolation (refined chi=32)
+
+| Source | Fit range | Tc | a | relative error vs Onsager |
+|---|---|---|---|---|
+| h=0.00125 | L=16,32,64 | 2.267506 | −2.793295 | 0.074 % |
+| h=0.00125 | L=32,64 | 2.268765 | −2.850827 | 0.019 % |
+| h=0.0025 | L=16,32,64 | 2.267485 | −2.793413 | 0.075 % |
+| h=0.0025 | L=32,64 | 2.268733 | −2.850507 | 0.020 % |
+
+Onsager `Tc = 2/log(1+√2) = 2.269185314213`. Every fit is within 0.08 % of the
+exact value, well inside the 1 % target, and the `h` choice changes `Tc` by
+< 0.002 %.
+
+#### Checks and saved evidence
+
+- The finite-size `c_V` peaks move monotonically toward `Tc` as `L` grows
+  (T_peak ≈ 1.66 for exact L=4, 1.93 for exact L=8, then 2.093, 2.180, 2.224).
+  Exact L=4 enumeration and the exact L=8 `chi=16` run confirm this is a real
+  finite-size shift, not a solver artifact.
+- The previous small-lattice verifications are preserved
+  (`runs/thermo/verification.json`, `runs/boundary64/verification.json`) and
+  copied together to `runs/sweep/small_lattice_verification.json`.
+- Tables: `runs/sweep/coarse/L*.csv`, `runs/sweep/refined/L*_chi*.csv`
+  (K, T, g, logZ, solver time, c_V); summaries in `coarse_peaks.json`,
+  `refined_peaks.json`, `chi_h_comparison.json`, `extrapolation.json`,
+  `summary.json`, `env.json`, `results.json`.
+- Full per-run evidence for every case (including all L=64 peak-fit runs) is in
+  `runs/sweep/cases/`.
+- Figure: `artifacts/boundary-critical.png` — (a) c_V versus T for L=16,32,64,
+  with coarse points and refined chi=32 points; (b) T_peak versus 1/L with both
+  extrapolation fits and the exact Onsager Tc.
+- Generated data and the figure are Git-ignored.
+
+Part 3 is intentionally **not** started.
+

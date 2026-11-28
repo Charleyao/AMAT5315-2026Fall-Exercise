@@ -77,6 +77,19 @@ Runtime (release build): 16 instances take ~1.09 s total (mean 68 ms, max
 133 ms); almost all of it is HiGHS MILP work, which is why release and debug
 timings are close.
 
+## Figure
+
+```sh
+python plot_gap.py            # reads artifacts/gap/run.json
+```
+
+Writes `artifacts/gap.png`: panel (a) shows the LP lower bound and exact
+ground-state energy of each instance with connecting lines, panel (b) the
+grouped integrality-gap and rounding-excess bars.  Requires matplotlib and
+numpy.  The same run prints the square, workshop and 16-instance mean values.
+The script only reads the saved run; it does not call the solver or the
+generator.
+
 ## Tests and verification
 
 ```sh
@@ -109,6 +122,7 @@ src/run.rs              gap study, summary, TSV and run.json evidence
 src/main.rs             CLI
 tests/gap.rs            unit/integration tests
 tests/cli.rs            binary contract tests
+plot_gap.py             two-panel figure from artifacts/gap/run.json
 ```
 
 `artifacts/`, `runs/` and `target/` are ignored.

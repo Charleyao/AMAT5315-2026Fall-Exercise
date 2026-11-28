@@ -133,3 +133,87 @@ Outputs (both Git-ignored):
 The minimum qualifying rank (394) sits above the rank-256 break-even point, so
 storing the two factors `U` and `V` costs ≈1.54× the original matrix storage.
 Storage savings only occur below rank 256, where the error is > 32.4%.
+
+## Part 2 — Boundary-MPS Ising solver (`thermo`)
+
+`src/bin/thermo.rs` implements the solver specified by `thermo.design.toml`.
+It computes the zero-field partition function of the open square Ising model
+
+```
+H = -Σ_edges s_i s_j,   s_i = ±1,   J = k_B = 1,   K = 1/T,
+```
+
+using the boundary-MPS row absorption with
+
+```
+W = [[√cosh K, √sinh K], [√cosh K, -√sinh K]]
+A[r,u,l,d] = Σ_s W[s,r] W[s,u] W[s,l] W[s,d]
+b = [1/√cosh K, 0]   on every missing bond.
+```
+
+It follows Algorithms 3–4 of the Week 10 sheet: initialise the boundary MPS
+with `b`, absorb each row, run an exact right-to-left SVD sweep, run a
+left-to-right SVD sweep truncated to `--chi`, normalise only the last core and
+accumulate the logarithmic scales, close the bottom boundary with `b`, then
+report `logZ` and `g = logZ / L²`.
+
+### Build and run
+
+Part 1 is preserved: `cargo run --release` still runs the SVD program
+(`default-run = "week10-svd"`). The solver is a separate binary:
+
+```sh
+cd week10
+cargo build --release --bin thermo
+cargo run --release --bin thermo -- \
+    --method boundary --l 64 --k 0.45 --chi 16 --out runs/boundary64
+```
+
+All five arguments are required (no unstated defaults): `--method boundary`,
+`--l ≥ 2`, `--k ≥ 0`, `--chi ≥ 1`, `--out <dir>`.
+
+### Evidence written to `--out`
+
+| File | Contents |
+|---|---|
+| `evidence.json` | model/geometry/settings, `logZ`, `g`, solver time, per-row normalisation log scales, boundary vector `b`, final bond dimensions, per-bond truncation diagnostics (rank before/after, discarded weight, largest discarded singular value), and the reduced contraction matrices |
+| `mps.json` | final MPS tensors `(Dl, 2, Dr)` at full f64 precision |
+
+An independent contraction of `mps.json` with `b`, plus the saved log scales,
+reproduces `logZ` exactly (checked below).
+
+### Verification
+
+```sh
+cd week10
+../week6/.venv/bin/python verify_thermo.py   # any Python with numpy
+```
+
+The script runs the binary and checks it against independent exact enumeration
+of all 2^16 spin configurations of the open 4×4 lattice at `chi = 8`:
+
+| K | g (thermo) | g (exact) | absolute error |
+|---|---|---|---|
+| 0.00 | 0.693147180559945 | 0.693147180559945 | 0 |
+| 0.44 | 0.854222024013768 | 0.854222024013768 | 0 |
+| 0.70 | 1.131723040312631 | 1.131723040312631 | 2.2e-16 |
+
+All are far below the required 1e-8. The same script re-contracts the saved
+`mps.json` independently (error 0), and checks the specific heat at `K = 0.44`
+from a finite difference in `K` with step `h = 0.0025`:
+
+```
+C = K²/L² · d²logZ/dK² = K²/L² · Var(H) = (1/L²) ∂E/∂T
+```
+
+| Quantity | Finite difference | Exact from variance | absolute error |
+|---|---|---|---|
+| specific heat C | 0.439393072578 | 0.439396912160 | 3.8e-6 |
+| variance per site (diagnostic) | 2.269592317035 | 2.269612149586 | 2.0e-5 |
+
+Both are below the required 1e-3. The report is written to
+`runs/thermo/verification.json` (Git-ignored).
+
+The large-scale temperature sweep and TRG are intentionally **not** implemented
+in this part.
+

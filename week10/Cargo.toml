@@ -2,6 +2,9 @@
 name = "week10-svd"
 version = "0.1.0"
 edition = "2021"
+# Keep Part 1's reproduction command `cargo run --release` pointing at the SVD
+# program now that a second binary (`thermo`) exists.
+default-run = "week10-svd"
 description = "Week 10: generate a 512x512 standard-normal Gaussian matrix and save its SVD / truncated-SVD reconstructions"
 
 [dependencies]

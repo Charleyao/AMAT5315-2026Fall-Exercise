@@ -187,18 +187,18 @@ def plot_bp() -> None:
     width = 0.36
     bp_yes = [bp["selected_query"]["bp_marginals"][i][0] for i in range(len(QUERY))]
     ex_yes = [exact[i][0] for i in range(len(QUERY))]
-    ax.bar(positions - width / 2, bp_yes, width, label="BP P(yes)", color="#7570b3")
+    ax.bar(positions - width / 2, bp_yes, width, label="BP P(state=0)", color="#7570b3")
     ax.bar(
         positions + width / 2,
         ex_yes,
         width,
-        label="exact P(yes)",
+        label="exact P(state=0)",
         color="#b0b0b0",
         edgecolor="#555555",
     )
     ax.set_xticks(positions, [f"v{v}" for v in QUERY])
     ax.set_ylim(0, 1.05)
-    ax.set_ylabel("P(state=0 yes)")
+    ax.set_ylabel("P(state=0)")
     ax.set_title(
         "Final selected-query probabilities\n"
         f"{bp['convergence_status']}, {bp['accuracy_status']}"
@@ -226,14 +226,14 @@ def plot_marginals() -> None:
 
     fig, axes = plt.subplots(1, 3, figsize=(18, 5.2), constrained_layout=True)
     ax = axes[0]
-    ax.plot(np.arange(len(mar)), published_yes, color="#999999", linewidth=0.8, label="published MAR P(yes)")
+    ax.plot(np.arange(len(mar)), published_yes, color="#999999", linewidth=0.8, label="published MAR P(state=0)")
     for variable in QUERY:
         ax.scatter(variable, mar[variable][0], color="#4c72b0", s=28, zorder=3)
         ax.scatter(variable, greedy["query_marginals"][str(variable)][0], color="#d95f02", marker="x", s=36, zorder=4)
         ax.scatter(variable, treesa["query_marginals"][str(variable)][0], color="#1b9e77", marker="+", s=44, zorder=4)
         ax.annotate(f"v{variable}", (variable, mar[variable][0]), textcoords="offset points", xytext=(3, 5), fontsize=7)
     ax.set_xlabel("variable ID")
-    ax.set_ylabel("P(state=0 yes)")
+    ax.set_ylabel("P(state=0)")
     ax.set_title("Published all-node MAR\nquery nodes highlighted")
     ax.grid(alpha=0.2)
     ax.legend(frameon=False, fontsize=7)
@@ -251,7 +251,7 @@ def plot_marginals() -> None:
         ax.bar(positions + offset, values, width, label=name, color=color)
     ax.set_xticks(positions, [f"v{v}" for v in QUERY])
     ax.set_ylim(0, 1.05)
-    ax.set_ylabel("P(state=0 yes)")
+    ax.set_ylabel("P(state=0)")
     ax.set_title("Selected-query marginals\npublished vs exact vs BP")
     ax.grid(axis="y", alpha=0.2)
     ax.legend(frameon=False, fontsize=7)

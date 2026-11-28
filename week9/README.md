@@ -209,7 +209,7 @@ UAI factors, evidence factors, observed variables and the open query.
 | `artifacts/validation.json` | tenferro matrix and Ising values |
 | `artifacts/validation_numpy.json` | independent NumPy values, errors and PASS flag |
 | `evidence/graphs.svg` | AD tensor network with only T open |
-| `evidence/posteriors.png` | all eight node marginals for the three cases |
+| `evidence/posteriors.png` | all eight node marginals for the three cases, contraction with enumeration overlay |
 | `evidence/joint.png` | T,L joint, product of marginals, and dependence |
 | `runs/prior.txt`, `runs/AD.txt`, `runs/ADX.txt` | captured stdout of the three installed `infer` runs |
 
@@ -703,7 +703,7 @@ Planning and execution:
 Memory estimates: Greedy **32 MiB**, TreeSA **4 MiB**, both below the
 **2048 MiB** limit.
 
-Query marginals, state order `[P(state=0 yes), P(state=1 no)]`:
+Query marginals, state order `[P(state=0), P(state=1)]`:
 
 | Variable | Greedy exact | TreeSA exact | Published MAR |
 |---|---|---|---|

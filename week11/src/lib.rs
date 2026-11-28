@@ -17,6 +17,7 @@ use serde::Serialize;
 
 pub mod model;
 pub mod modes;
+pub mod nqueens;
 pub mod planner;
 pub mod rng;
 pub mod tensor;

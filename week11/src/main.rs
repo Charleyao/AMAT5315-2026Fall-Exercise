@@ -1,8 +1,9 @@
 //! `tnsample` command-line entry point.
 //!
 //! Modes (see `tnsample.design.toml`): `gadgets`, `plan`, `count`, `sample`.
-//! Every run requires `--mode`, `--seed` and `--out`; magnet modes additionally
-//! require exactly one of `--l`/`--p-af` or `--input`.
+//! Every run requires `--mode`, `--seed` and `--out`.  `plan`, `count` and
+//! `sample` take one network: a lattice (`--l --p-af`), a `pred` SpinGlass
+//! bundle (`--input`), or the N-queens carry network (`--n`).
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -13,6 +14,7 @@ use serde_json::Value;
 
 use tnsample::model::SpinModel;
 use tnsample::modes::{run_count, run_plan, run_sample};
+use tnsample::nqueens::{run_nqueens_count, run_nqueens_plan, run_nqueens_sample};
 use tnsample::planner::Order;
 use tnsample::{format_table, run_gadgets, TableRow, MODE_GADGETS};
 
@@ -40,7 +42,7 @@ struct Cli {
     #[arg(long = "p-af", value_name = "P")]
     p_af: Option<f64>,
 
-    /// Inverse temperature beta = 1/T (count and sample).
+    /// Inverse temperature beta = 1/T (magnet count and sample).
     #[arg(long, value_name = "BETA")]
     beta: Option<f64>,
 
@@ -48,12 +50,16 @@ struct Cli {
     #[arg(long, value_name = "FILE")]
     input: Option<PathBuf>,
 
+    /// Board size N of the N-queens carry network.
+    #[arg(long, value_name = "N")]
+    n: Option<usize>,
+
     /// omeco planner: greedy or treesa (default treesa).
     #[arg(long, value_name = "ORDER")]
     order: Option<String>,
 
     /// Number of independent draws (sample only).
-    #[arg(long, value_name = "N")]
+    #[arg(long, value_name = "SAMPLES")]
     samples: Option<usize>,
 }
 
@@ -76,10 +82,11 @@ fn gadgets_mode(cli: &Cli) -> Result<()> {
         || cli.p_af.is_some()
         || cli.beta.is_some()
         || cli.input.is_some()
+        || cli.n.is_some()
         || cli.order.is_some()
         || cli.samples.is_some()
     {
-        bail!("gadgets mode does not take --l/--p-af/--beta/--input/--order/--samples");
+        bail!("gadgets mode does not take --l/--p-af/--beta/--input/--n/--order/--samples");
     }
     let out = cli.out.to_string_lossy().into_owned();
     let (report, table) = run_gadgets(cli.seed, &out);
@@ -91,10 +98,15 @@ fn plan_mode(cli: &Cli) -> Result<()> {
     if cli.samples.is_some() {
         bail!("--samples is only valid with --mode sample");
     }
-    let model = build_model(cli)?;
     let order = parse_order(cli)?;
     let out = cli.out.to_string_lossy().into_owned();
-    let (report, table) = run_plan(&model, order, cli.seed, &out)?;
+    let (report, table) = if let Some(n) = cli.n {
+        ensure_nqueens_args(cli)?;
+        run_nqueens_plan(n, order, cli.seed, &out)?
+    } else {
+        let model = build_model(cli)?;
+        run_plan(&model, order, cli.seed, &out)?
+    };
     let total_ms = report["summary"]["runtime_ms"].as_f64().unwrap_or(0.0);
     finalize(&cli.out, &report, &table, total_ms)
 }
@@ -103,24 +115,37 @@ fn count_mode(cli: &Cli) -> Result<()> {
     if cli.samples.is_some() {
         bail!("--samples is only valid with --mode sample");
     }
-    let model = build_model(cli)?;
-    let beta = cli.beta.context("--beta is required for count mode")?;
     let order = parse_order(cli)?;
     let out = cli.out.to_string_lossy().into_owned();
-    let (report, table) = run_count(&model, beta, order, cli.seed, &out)?;
+    let (report, table) = if let Some(n) = cli.n {
+        ensure_nqueens_args(cli)?;
+        run_nqueens_count(n, order, cli.seed, &out)?
+    } else {
+        let model = build_model(cli)?;
+        let beta = cli.beta.context("--beta is required for count mode")?;
+        run_count(&model, beta, order, cli.seed, &out)?
+    };
     let total_ms = report["summary"]["runtime_ms"].as_f64().unwrap_or(0.0);
     finalize(&cli.out, &report, &table, total_ms)
 }
 
 fn sample_mode(cli: &Cli) -> Result<()> {
-    let model = build_model(cli)?;
-    let beta = cli.beta.context("--beta is required for sample mode")?;
-    let samples = cli
-        .samples
-        .context("--samples is required for sample mode")?;
     let order = parse_order(cli)?;
     let out = cli.out.to_string_lossy().into_owned();
-    let (report, table) = run_sample(&model, beta, order, cli.seed, samples, &out)?;
+    let (report, table) = if let Some(n) = cli.n {
+        ensure_nqueens_args(cli)?;
+        let samples = cli
+            .samples
+            .context("--samples is required for sample mode")?;
+        run_nqueens_sample(n, order, cli.seed, samples, &out)?
+    } else {
+        let model = build_model(cli)?;
+        let beta = cli.beta.context("--beta is required for sample mode")?;
+        let samples = cli
+            .samples
+            .context("--samples is required for sample mode")?;
+        run_sample(&model, beta, order, cli.seed, samples, &out)?
+    };
     let total_ms = report["summary"]["runtime_ms"].as_f64().unwrap_or(0.0);
     finalize(&cli.out, &report, &table, total_ms)
 }
@@ -139,8 +164,20 @@ fn build_model(cli: &Cli) -> Result<SpinModel> {
             SpinModel::from_lattice(l, p_af, cli.seed)
         }
         (Some(_), Some(_)) => bail!("use either --input or --l, not both"),
-        (None, None) => bail!("one of --input or --l is required for plan/count/sample"),
+        (None, None) => bail!(
+            "one of --input or --l is required for plan/count/sample (or use --n for N-queens)"
+        ),
     }
+}
+
+fn ensure_nqueens_args(cli: &Cli) -> Result<()> {
+    if cli.l.is_some() || cli.p_af.is_some() || cli.input.is_some() {
+        bail!("--n cannot be combined with --l, --p-af or --input");
+    }
+    if cli.beta.is_some() {
+        bail!("--beta is not used by the N-queens carry network");
+    }
+    Ok(())
 }
 
 fn parse_order(cli: &Cli) -> Result<Order> {

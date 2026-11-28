@@ -18,14 +18,15 @@ tnsample --mode <gadgets|plan|count|sample> --seed <SEED> --out <DIR> [mode args
 ```
 
 `--mode`, `--seed` and `--out` are always required; there are no unstated
-defaults. Magnet modes (`plan`, `count`, `sample`) need exactly one network:
+defaults. `plan`, `count` and `sample` need exactly one network:
 
 * `--l L --p-af P` — an open `L x L` square lattice; or
-* `--input FILE` — a `pred` SpinGlass bundle.
+* `--input FILE` — a `pred` SpinGlass bundle; or
+* `--n N` — the N-queens carry network.
 
-`--beta` is required for `count` and `sample`; `--samples` is required for
+`--beta` is required for magnet `count`/`sample`; `--samples` is required for
 `sample`. `--order greedy|treesa` selects the `omeco` planner and defaults to
-`treesa`. `gadgets` takes none of the magnet arguments.
+`treesa`. `gadgets` takes none of the magnet/N-queens arguments.
 
 ## Build and test
 
@@ -34,8 +35,8 @@ cd week11
 cargo test -j 1 --offline
 ```
 
-46 tests pass (36 library tests, 3 gadgets CLI tests, 7 magnet CLI tests).
-The build jobs are limited to one with `-j 1`.
+55 tests pass (41 library tests, 3 gadgets CLI tests, 7 magnet CLI tests,
+4 N-queens CLI tests). The build jobs are limited to one with `-j 1`.
 
 ## Gadgets mode
 
@@ -131,6 +132,53 @@ that node sums, draws that multi-index with probability proportional to the
 product, and recurses. At a leaf every index is fixed. The result is a full
 spin configuration; `run.json` records every `{spins, energy}` pair, and
 `log Z` from the same contraction.
+
+## N-queens mode
+
+`--n N` selects the N-queens carry network for `plan`, `count` and `sample`.
+It cannot be combined with `--l`, `--p-af`, `--beta` or `--input`; `sample`
+still needs `--samples`.
+
+Each square `(r,c)` has one bit `x[r][c]`. Four carry tensors
+`T(c_in,x,c_out)` belong to its row, column and both diagonals:
+
+```
+T(0,0,0) = T(0,1,1) = T(1,0,1) = 1,   all other entries 0.
+```
+
+Rows and columns start at carry 0 and end at carry 1 (exactly one queen per
+line); diagonals start at 0 and their final carry is free (at most one queen
+per diagonal). Boundary vectors select the start/end carries. The network
+therefore counts exactly the valid boards, and every valid board has weight 1.
+
+`plan` uses omeco on the network labels. `count` contracts the 0/1 network
+with **sparse integer tensors**: only nonzero entries are stored, and pairwise
+contractions join the stored entries rather than materializing the dense
+`2^sc` tensor. The exact board count is the scalar root. `sample` stores the
+sparse intermediates and walks the tree from the root: at each node it
+restricts both child tensors to the already-fixed output values, joins them on
+the summed labels, and draws the summed assignment from the resulting sparse
+weights. Because every valid board has weight 1, the draws are uniform.
+
+```sh
+cargo run --release -- --mode plan   --seed 2026 --out runs/nq8_plan   --n 8 --order treesa
+cargo run --release -- --mode count  --seed 2026 --out runs/nq8_count  --n 8 --order treesa
+cargo run --release -- --mode sample --seed 2026 --out runs/nq8_sample --n 8 --samples 100 --order treesa
+```
+
+Known counts (A000170) verified by the tests:
+
+| N | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| boards | 1 | 0 | 0 | 2 | 10 | 4 | 40 | 92 | 352 |
+
+For N=8, treesa gives `sc = 22` (the dense metric; the sparse contraction
+stores far fewer entries) and counts 92 boards; greedy gives `sc = 64`.
+`sample` records each board as `rows` (one queen column per row) and `bits`
+(the row-major `N*N` indicator), and also reports `board_count`.
+
+`python3 verify_nqueens.py <out>/run.json` independently checks the plan tree,
+brute-forces the board count, and validates every sampled board.
 
 ## Outputs
 

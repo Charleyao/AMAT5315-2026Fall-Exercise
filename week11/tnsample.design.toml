@@ -63,3 +63,14 @@ that node summed, with weights given by the product of its two children at the
 values already drawn.
 Record every sample, and its energy for magnets.
 """
+
+[args.nqueens]
+n = """
+board size N of the N-queens carry network for plan, count and sample; default absent.
+Each square has one bit x and four carry tensors T(c_in, x, c_out) for its row,
+its column and each diagonal, equal to 1 at (0,0,0), (0,1,1), (1,0,1) and 0
+elsewhere. Rows and columns start at carry 0 and must end at 1; diagonals start
+at 0 and may end at 0 or 1.
+In count mode, contract only nonzero entries and report the exact board count.
+In sample mode, draw --samples valid boards uniformly from the stored tree.
+"""

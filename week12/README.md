@@ -145,6 +145,16 @@ numpy.  The same run prints the square, workshop and 16-instance mean values.
 The script only reads the saved run; it does not call the solver or the
 generator.
 
+```sh
+python plot_bnb.py            # reads artifacts/bnb_most and bnb_strong
+```
+
+Writes `artifacts/bnb.png`: panel (a) the sorted explored-node curves of the
+two branching rules on the 48 Part 2 instances, panel (b) their sorted LP-solve
+curves, with mean values in the legends and the tree-reduction and LP-cost
+ratios annotated.  It also prints the per-rule means and the complete
+workshop trace.
+
 ## Tests and verification
 
 ```sh

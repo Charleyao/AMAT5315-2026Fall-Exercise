@@ -32,7 +32,12 @@ pub struct EvalInstance {
     pub error: f64,
     pub nodes: usize,
     pub lp_solves: usize,
+    /// Total search wall time.
     pub runtime_ms: f64,
+    /// Time inside HiGHS LP calls (strong branching probes included).
+    pub lp_ms: f64,
+    /// Feature extraction plus MLP inference time.
+    pub inference_ms: f64,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -46,6 +51,10 @@ pub struct EvalSummary {
     pub total_lp_solves: usize,
     pub mean_runtime_ms: f64,
     pub total_runtime_ms: f64,
+    pub mean_lp_ms: f64,
+    pub total_lp_ms: f64,
+    pub mean_inference_ms: f64,
+    pub total_inference_ms: f64,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -104,6 +113,8 @@ fn summarise(policy: &'static str, instances: Vec<EvalInstance>) -> EvalPolicyRe
     let nodes: Vec<f64> = instances.iter().map(|e| e.nodes as f64).collect();
     let lp_solves: Vec<f64> = instances.iter().map(|e| e.lp_solves as f64).collect();
     let runtime: Vec<f64> = instances.iter().map(|e| e.runtime_ms).collect();
+    let lp_time: Vec<f64> = instances.iter().map(|e| e.lp_ms).collect();
+    let inference: Vec<f64> = instances.iter().map(|e| e.inference_ms).collect();
     EvalPolicyReport {
         policy,
         summary: EvalSummary {
@@ -119,6 +130,10 @@ fn summarise(policy: &'static str, instances: Vec<EvalInstance>) -> EvalPolicyRe
             total_lp_solves: instances.iter().map(|e| e.lp_solves).sum(),
             mean_runtime_ms: mean(&runtime),
             total_runtime_ms: runtime.iter().sum(),
+            mean_lp_ms: mean(&lp_time),
+            total_lp_ms: lp_time.iter().sum(),
+            mean_inference_ms: mean(&inference),
+            total_inference_ms: inference.iter().sum(),
         },
         instances,
     }
@@ -164,6 +179,7 @@ pub fn run_eval(params: EvalParams, seed: u64, model_path: &Path, out: &Path) ->
         ("most-frac", Policy::MostFrac),
         ("strong", Policy::Strong),
         ("neural", Policy::Neural),
+        ("root-neural", Policy::RootNeural),
     ];
 
     let mut reports = Vec::new();
@@ -174,7 +190,8 @@ pub fn run_eval(params: EvalParams, seed: u64, model_path: &Path, out: &Path) ->
         let mut per_instance_splits = Vec::with_capacity(instances.len());
         for (instance, highs_opt) in instances.iter().zip(&reference) {
             let start = Instant::now();
-            let model_ref = (policy == Policy::Neural).then_some(&network);
+            let model_ref =
+                matches!(policy, Policy::Neural | Policy::RootNeural).then_some(&network);
             let (outcome, splits) = bnb::search_traced(instance, policy, model_ref, 2)?;
             let runtime_ms = start.elapsed().as_secs_f64() * 1e3;
             evidence.push(EvalInstance {
@@ -185,6 +202,8 @@ pub fn run_eval(params: EvalParams, seed: u64, model_path: &Path, out: &Path) ->
                 nodes: outcome.nodes,
                 lp_solves: outcome.lp_solves,
                 runtime_ms,
+                lp_ms: outcome.lp_ms,
+                inference_ms: outcome.inference_ms,
             });
             per_instance_splits.push((instance.id, splits));
         }
@@ -193,8 +212,15 @@ pub fn run_eval(params: EvalParams, seed: u64, model_path: &Path, out: &Path) ->
     }
 
     // Instance where neural saves the most nodes over most-frac (ties: lowest id).
-    let most = &reports[0].instances;
-    let neural = &reports[2].instances;
+    let report = |name: &str| {
+        &reports
+            .iter()
+            .find(|report| report.policy == name)
+            .expect("all four policies are reported")
+            .instances
+    };
+    let most = report("most-frac");
+    let neural = report("neural");
     let mut best_index = 0usize;
     let mut best_saving = i64::MIN;
     for (index, (a, b)) in most.iter().zip(neural).enumerate() {
@@ -205,6 +231,12 @@ pub fn run_eval(params: EvalParams, seed: u64, model_path: &Path, out: &Path) ->
         }
     }
     let selected_id = most[best_index].id;
+    let split_index = |name: &str| {
+        reports
+            .iter()
+            .position(|report| report.policy == name)
+            .expect("policy index")
+    };
     let selected_splits = |splits: &Vec<(u64, Vec<SplitRecord>)>| {
         splits
             .iter()
@@ -215,8 +247,8 @@ pub fn run_eval(params: EvalParams, seed: u64, model_path: &Path, out: &Path) ->
     let neural_vs_most = NeuralVsMost {
         instance: selected_id,
         nodes_saved: best_saving,
-        most_frac_splits: selected_splits(&splits_by_policy[0]),
-        neural_splits: selected_splits(&splits_by_policy[2]),
+        most_frac_splits: selected_splits(&splits_by_policy[split_index("most-frac")]),
+        neural_splits: selected_splits(&splits_by_policy[split_index("neural")]),
     };
 
     // ------------------------------------------------------------ rows
@@ -248,6 +280,8 @@ pub fn run_eval(params: EvalParams, seed: u64, model_path: &Path, out: &Path) ->
                 ("nodes", instance.nodes as f64),
                 ("lp_solves", instance.lp_solves as f64),
                 ("runtime_ms", instance.runtime_ms),
+                ("lp_ms", instance.lp_ms),
+                ("inference_ms", instance.inference_ms),
             ] {
                 rows.push(Row {
                     mode: MODE_EVAL.into(),
@@ -265,6 +299,10 @@ pub fn run_eval(params: EvalParams, seed: u64, model_path: &Path, out: &Path) ->
             ("total_lp_solves", s.total_lp_solves as f64),
             ("mean_runtime_ms", s.mean_runtime_ms),
             ("total_runtime_ms", s.total_runtime_ms),
+            ("mean_lp_ms", s.mean_lp_ms),
+            ("total_lp_ms", s.total_lp_ms),
+            ("mean_inference_ms", s.mean_inference_ms),
+            ("total_inference_ms", s.total_inference_ms),
             ("max_abs_error", s.max_abs_error),
             ("optimal_count", s.optimal_count as f64),
         ] {

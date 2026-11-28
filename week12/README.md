@@ -27,8 +27,8 @@ cargo build --offline
 
 Every command writes a tab-separated table to stdout (`mode, metric, value,
 runtime_ms`) and all raw evidence to `<out>/run.json`.  The `neural` and
-`root-neural` policies are declared in the design but not implemented yet and
-are rejected with an explicit error.
+`root-neural` policies are evaluated through `--mode eval` and are rejected by
+`--mode bnb`, which only exposes the exact strong-branching label path.
 
 ## Model (as specified)
 
@@ -198,37 +198,37 @@ branchopt --mode eval --model artifacts/model.json --spins 22 --edges 52 \
 
 `eval` loads the weights and training statistics from `model.json`, checks
 the Rust f64 forward pass against all six saved JAX probes (and aborts if the
-parity tolerance of 1e-8 is not met), then runs all three policies on the same
-instances with the normal exact pruning rules.  The neural policy only chooses
-the branching spin; it performs **no** strong-branching trial LPs, so
+parity tolerance of 1e-8 is not met), then runs all four policies on the same
+instances with the normal exact pruning rules.  The neural policies only choose
+the branching spin; they perform **no** strong-branching trial LPs, so
 `lp_solves == nodes`.
 
-Results on the 48 Part 2 instances (release build):
+- `neural` scores every free spin at each node.
+- `root-neural` scores all `n` spins once at the root and z-scores those
+  scores (subtract the mean, divide by `max(std, 1e-6)`); each branch
+  maximises `root_score_i + 3 * 2 min(x_i, 1 - x_i)` over the free spins.
 
-| policy | mean nodes | mean LP solves | mean wall time | max abs error | total time |
-|---|---:|---:|---:|---:|---:|
-| most-frac | 50.875 | 50.875 | 92.0 ms | 0.0 | 4.42 s |
-| strong | 16.000 | 287.417 | 514.2 ms | 0.0 | 24.68 s |
-| neural | 16.250 | **16.250** | **29.3 ms** | 0.0 | 1.41 s |
+Timing is reported separately: `runtime_ms` is total search wall time,
+`lp_ms` is time inside HiGHS (including strong-branching trial LPs) and
+`inference_ms` is feature extraction plus MLP inference (zero for most-frac
+and strong, since they never touch the network).
 
-Parity: max logit difference 3.6e-15 and max probability difference 3.3e-16
-over the six JAX probes.  Every policy returns the exact HiGHS ground state on
-all 48 instances; most-frac and strong reproduce the validated Part 2 runs
-exactly.  Neural comes within 0.25 nodes of strong branching while using
-~17.7x fewer LP solves and ~17.5x less wall time, and saves ~3.1x the nodes of
-most-frac.
+Results on 48 unseen seed-3026 instances (release build):
 
-The largest neural saving over most-frac is on instance 35 (251 -> 33 nodes,
-218 saved).  The first two splits, visited `x = 1` then `x = 0` in both cases
-(LP value 0.5):
+| policy | mean nodes | mean LP solves | mean total | mean LP time | mean inference | max abs error |
+|---|---:|---:|---:|---:|---:|---:|
+| most-frac | 47.000 | 47.000 | 83.7 ms | 83.6 ms | 0.00 ms | 0.0 |
+| strong | **16.208** | 294.417 | 530.3 ms | 530.2 ms | 0.00 ms | 0.0 |
+| neural | 16.917 | **16.917** | 30.6 ms | 30.2 ms | 0.45 ms | 0.0 |
+| root-neural | 17.958 | 17.958 | **31.9 ms** | 31.8 ms | 0.07 ms | 0.0 |
 
-| split | most-frac spin | neural spin |
-|---|---:|---:|
-| 0 | 0 | 16 |
-| 1 | 1 | 21 |
-
-These records, plus per-instance nodes/LP solves/errors/times for all three
-policies, are stored in `artifacts/eval/run.json` (ignored).
+Parity: max logit difference 3.6e-15 and max probability difference 3.3e-16.
+Every policy returns the exact HiGHS ground state on all 48 instances;
+most-frac, strong and neural reproduce the earlier 16-instance unseen run on
+the shared ids.  Root-neural needs only a single root scoring pass (0.07 ms
+mean inference) but its static root ordering costs ~1.0 node versus neural
+and ~1.8 versus strong; it remains ~2.6x faster than most-frac in wall time
+because it avoids both the larger tree and strong lookahead.
 
 ## Figure
 

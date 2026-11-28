@@ -3,7 +3,7 @@
 
 use std::fs;
 use std::path::Path;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use anyhow::{bail, Result};
 use serde::Serialize;
@@ -22,6 +22,7 @@ pub enum Policy {
     MostFrac,
     Strong,
     Neural,
+    RootNeural,
 }
 
 impl Policy {
@@ -29,9 +30,8 @@ impl Policy {
         match value {
             "most-frac" => Ok(Self::MostFrac),
             "strong" => Ok(Self::Strong),
-            "neural" => bail!("policy \"neural\" is only available through --mode eval"),
-            "root-neural" => {
-                bail!("policy {value:?} is declared in the design but not implemented yet")
+            "neural" | "root-neural" => {
+                bail!("policy {value:?} is only available through --mode eval")
             }
             other => bail!("unknown --policy {other:?}; supported policies: most-frac, strong"),
         }
@@ -42,6 +42,7 @@ impl Policy {
             Self::MostFrac => "most-frac",
             Self::Strong => "strong",
             Self::Neural => "neural",
+            Self::RootNeural => "root-neural",
         }
     }
 }
@@ -276,6 +277,10 @@ pub struct SearchOutcome {
     pub spins: Vec<f64>,
     pub nodes: usize,
     pub lp_solves: usize,
+    /// Time spent inside HiGHS LP solves (node LPs plus strong trial LPs).
+    pub lp_ms: f64,
+    /// Time spent extracting features and running MLP inference.
+    pub inference_ms: f64,
 }
 
 /// Pick the free spin closest to 0.5; ties keep the lowest index.
@@ -326,6 +331,7 @@ fn strong_branch(
     parent_bound: f64,
     incumbent: Option<f64>,
     lp_solves: &mut usize,
+    lp_time: &mut Duration,
 ) -> Result<(usize, Vec<CandidateProbe>)> {
     let mut best_spin = free[0];
     let mut best_score = f64::NEG_INFINITY;
@@ -338,7 +344,9 @@ fn strong_branch(
             *lp_solves += 1;
             let mut child = bounds.to_vec();
             child[i] = (value, value);
+            let started = Instant::now();
             let probe = model::solve_lp_bounded(instance, &child)?;
+            *lp_time += started.elapsed();
             let (gain, pruned) = strong_gain(probe.as_ref(), parent_bound, incumbent);
             gains[k] = gain;
             if pruned {
@@ -378,6 +386,55 @@ fn neural_branch(
         if score > best_score {
             best_spin = i;
             best_score = score;
+        }
+    }
+    best_spin
+}
+
+/// Z-score the root scores: subtract the mean, divide by max(std, 1e-6).
+pub fn normalize_root_scores(scores: &[f64]) -> Vec<f64> {
+    if scores.is_empty() {
+        return Vec::new();
+    }
+    let mean = scores.iter().sum::<f64>() / scores.len() as f64;
+    let variance = scores
+        .iter()
+        .map(|score| (score - mean) * (score - mean))
+        .sum::<f64>()
+        / scores.len() as f64;
+    let std = variance.sqrt().max(1e-6);
+    scores.iter().map(|score| (score - mean) / std).collect()
+}
+
+/// Score every spin at the root LP with the shared MLP and z-score the result.
+pub fn root_neural_scores(
+    instance: &Instance,
+    ctx: &FeatureContext,
+    lp: &model::SolveResult,
+    incumbent: Option<f64>,
+    node_bound: f64,
+    network: &NeuralModel,
+) -> Vec<f64> {
+    let raw: Vec<f64> = (0..instance.n)
+        .map(|i| {
+            let features = candidate_features(instance, ctx, lp, i, incumbent, node_bound);
+            network.score(&features)
+        })
+        .collect();
+    normalize_root_scores(&raw)
+}
+
+/// Root-neural branching: maximise root_score_i + 3 * 2 min(x_i, 1 - x_i).
+pub fn root_neural_choice(root_scores: &[f64], x: &[f64], free: &[usize]) -> usize {
+    let mut best_spin = free[0];
+    let mut best_value = f64::NEG_INFINITY;
+    for &i in free {
+        let clamped = x[i].clamp(0.0, 1.0);
+        let frac = 2.0 * clamped.min(1.0 - clamped);
+        let value = root_scores[i] + 3.0 * frac;
+        if value > best_value {
+            best_spin = i;
+            best_value = value;
         }
     }
     best_spin
@@ -494,7 +551,8 @@ fn search_impl(
     record_splits: usize,
 ) -> Result<(SearchOutcome, Vec<LabelNode>, Vec<SplitRecord>)> {
     let n = instance.n;
-    let feature_ctx = (export || policy == Policy::Neural).then(|| FeatureContext::new(instance));
+    let feature_ctx = (export || matches!(policy, Policy::Neural | Policy::RootNeural))
+        .then(|| FeatureContext::new(instance));
     let mut labels: Vec<LabelNode> = Vec::new();
     let mut splits: Vec<SplitRecord> = Vec::new();
     let mut stack: Vec<(Vec<(f64, f64)>, usize)> = vec![(vec![(0.0, 1.0); n], 0)];
@@ -502,11 +560,17 @@ fn search_impl(
     let mut best_spins: Vec<f64> = Vec::new();
     let mut nodes = 0usize;
     let mut lp_solves = 0usize;
+    let mut lp_time = Duration::ZERO;
+    let mut inference_time = Duration::ZERO;
+    let mut root_scores: Option<Vec<f64>> = None;
 
     while let Some((bounds, depth)) = stack.pop() {
         nodes += 1;
         lp_solves += 1;
-        let lp = match model::solve_lp_bounded(instance, &bounds)? {
+        let lp_started = Instant::now();
+        let lp_result = model::solve_lp_bounded(instance, &bounds)?;
+        lp_time += lp_started.elapsed();
+        let lp = match lp_result {
             Some(lp) => lp,
             None => continue, // infeasible
         };
@@ -534,18 +598,43 @@ fn search_impl(
 
         let (branch_spin, probes) = match policy {
             Policy::MostFrac => (most_frac(&free, &lp.x), Vec::new()),
-            Policy::Strong => {
-                strong_branch(instance, &free, &bounds, bound, incumbent, &mut lp_solves)?
-            }
+            Policy::Strong => strong_branch(
+                instance,
+                &free,
+                &bounds,
+                bound,
+                incumbent,
+                &mut lp_solves,
+                &mut lp_time,
+            )?,
             Policy::Neural => {
                 let model = model.expect("neural policy needs a loaded model");
                 let ctx = feature_ctx
                     .as_ref()
                     .expect("feature context is built for neural branching");
-                (
-                    neural_branch(model, instance, ctx, &lp, &free, incumbent, bound),
-                    Vec::new(),
-                )
+                let started = Instant::now();
+                let spin = neural_branch(model, instance, ctx, &lp, &free, incumbent, bound);
+                inference_time += started.elapsed();
+                (spin, Vec::new())
+            }
+            Policy::RootNeural => {
+                let model = model.expect("root-neural policy needs a loaded model");
+                let ctx = feature_ctx
+                    .as_ref()
+                    .expect("feature context is built for root-neural branching");
+                let started = Instant::now();
+                if root_scores.is_none() {
+                    root_scores = Some(root_neural_scores(
+                        instance, ctx, &lp, incumbent, bound, model,
+                    ));
+                }
+                let spin = root_neural_choice(
+                    root_scores.as_ref().expect("root scores are computed"),
+                    &lp.x,
+                    &free,
+                );
+                inference_time += started.elapsed();
+                (spin, Vec::new())
             }
         };
 
@@ -609,6 +698,8 @@ fn search_impl(
             spins: best_spins,
             nodes,
             lp_solves,
+            lp_ms: lp_time.as_secs_f64() * 1e3,
+            inference_ms: inference_time.as_secs_f64() * 1e3,
         },
         labels,
         splits,

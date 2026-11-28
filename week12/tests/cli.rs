@@ -295,5 +295,5 @@ fn cli_eval_end_to_end_when_model_exists() {
         serde_json::from_str(&std::fs::read_to_string(out.join("run.json")).unwrap()).unwrap();
     assert_eq!(run["mode"], "eval");
     assert_eq!(run["parity"]["passed"], true);
-    assert_eq!(run["policies"].as_array().unwrap().len(), 3);
+    assert_eq!(run["policies"].as_array().unwrap().len(), 4);
 }

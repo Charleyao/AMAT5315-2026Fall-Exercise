@@ -366,5 +366,64 @@ exact value, well inside the 1 % target, and the `h` choice changes `Tc` by
   extrapolation fits and the exact Onsager Tc.
 - Generated data and the figure are Git-ignored.
 
-Part 3 is intentionally **not** started.
+## Part 3 — Periodic TRG (`thermo --method trg`)
+
+`thermo` now also implements the periodic tensor-renormalization-group
+contraction of Algorithm 5 for a periodic `L x L` square with power-of-two `L`.
+It uses periodic boundary conditions, counts one bond per site in each positive
+direction (so the distinct parallel bonds at `L=2` are kept separate), and
+follows the two diagonal SVD splits / regroup from the reference
+`BackwardsLinalg.jl/examples/trg.jl`.
+
+Algorithm per run:
+
+1. build the site tensor `A[r,u,l,d] = sum_s W[s,r]W[s,u]W[s,l]W[s,d]`;
+2. for `n = 2 log2(L)` steps: normalize by `max|A|`, accumulate
+   `N log(c)` where `N` is the current tensor count, split `A` along
+   `(l,u)|(r,d)` and `(d,l)|(u,r)` sharing `sqrt(s)`, regroup with
+   `A'[r,u,l,d] = sum S1[w,a,r] S2[a,b,u] S3[l,b,g] S4[d,g,w]`, and halve the
+   tensor count;
+3. close the final tensor with the periodic contraction
+   `z = sum_{i,j} A[i,j,i,j]` (two independent sums);
+4. report `logZ = accumulated_log_scale + log(z)` and `g = logZ/L^2`.
+
+```sh
+cd week10
+cargo build --release --bin thermo      # or: cargo install --path .
+thermo --method trg --l 2 --k 0.44 --chi 16 --out runs/trg/l2-k0.44-chi16
+thermo --method trg --l 4 --k 0.44 --chi 8  --out runs/trg/l4-k0.44-chi8
+```
+
+### TRG evidence
+
+| File | Contents |
+|---|---|
+| `evidence.json` | model/settings, `logZ`, `g`, solver time, steps, final dimension, per-step scale and log contribution, closure |
+| `step_scales.csv` | step, sites before, bond dimension before, retained rank, scale, log contribution |
+| `steps/step_XX/s1.bin` … `s4.bin` | split factors, little-endian f64, orders `S1(l,u,q)`, `S2(d,l,q)`, `S3(q,r,d)`, `S4(q,u,r)` |
+| `steps/step_XX/singular_values_{1,2}.csv` | retained singular values at full precision |
+| `steps/step_XX/metadata.txt` | shapes, axis orders, scale, log contribution |
+| `final_tensor.bin` | final tensor, little-endian f64, order `(r,u,l,d)` |
+
+### TRG verification
+
+```sh
+cd week10
+../week6/.venv/bin/python verify_trg.py   # any Python with numpy
+```
+
+The script compares against exact periodic spin enumeration and re-derives
+`logZ` from the saved scales and split factors only.
+
+| Check | Result | Required |
+|---|---|---|
+| `L=2`, `chi=16`, `K=0.44` | `g = 1.094341622631323`, exact `1.094341622631323`, error `4.4e-16` | < 1e-8 |
+| `L=4`, `chi=8`, `K=0.44` | `g = 0.968939769377495`, exact `0.969045408669885`, error `1.06e-4` | < 2e-3 |
+| `L=2`, `h=0.0025` specific heat | `c_V = 0.404281937494261`, exact `0.404278232807900`, error `3.7e-6` | < 1e-3 |
+| Rebuild `logZ` from saved scales + split factors | error `0` / `1.8e-15`; final-tensor difference `~1e-16` | < 1e-8 |
+
+All TRG jobs run sequentially (`Par::Seq` SVD, no worker threads), and the
+regrouping uses the matrix-product contraction `X Y` for efficiency. Part 1 and
+the Boundary-MPS path are unchanged. The large-scale TRG temperature sweep is
+intentionally **not** run yet.
 

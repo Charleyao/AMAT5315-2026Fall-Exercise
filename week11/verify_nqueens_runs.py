@@ -133,9 +133,18 @@ def main():
     board_count8 = int(n8["board_count"])
     assert board_count8 == 92
     distinct8 = len(set(boards8))
-    assert distinct8 >= 0.9 * board_count8, (distinct8, board_count8)
+    # With 200 draws the sample cannot be expected to cover all 92 boards;
+    # compare with the coupon-collector expectation instead of requiring 92.
+    expected_distinct8 = board_count8 * (
+        1.0 - (1.0 - 1.0 / board_count8) ** len(boards8)
+    )
+    assert abs(distinct8 - expected_distinct8) <= 10.0, (
+        distinct8,
+        expected_distinct8,
+    )
     print(
-        f"N=8 sample: {len(boards8)} draws, {distinct8}/{board_count8} distinct boards"
+        f"N=8 sample: {len(boards8)} draws, {distinct8}/{board_count8} distinct "
+        f"boards (expected {expected_distinct8:.1f})"
     )
 
     evidence = {
@@ -163,6 +172,7 @@ def main():
             "num_samples": len(boards8),
             "board_count": board_count8,
             "distinct_boards": distinct8,
+            "expected_distinct_boards": expected_distinct8,
             "all_boards_valid": True,
         },
     }

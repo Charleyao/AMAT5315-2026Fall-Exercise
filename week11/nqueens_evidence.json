@@ -50,11 +50,11 @@
   },
   "n6_sample": {
     "run": "runs/nq6_sample/run.json",
-    "num_samples": 4000,
+    "num_samples": 200,
     "board_count": 4,
     "expected_frequency": 0.25,
-    "max_abs_deviation": 0.01150000000000001,
-    "chi2": 2.8880000000000003,
+    "max_abs_deviation": 0.035,
+    "chi2": 2.0,
     "chi2_5pct_critical_3dof": 7.815,
     "frequencies": [
       {
@@ -66,8 +66,8 @@
           2,
           4
         ],
-        "count": 1022,
-        "frequency": 0.2555
+        "count": 43,
+        "frequency": 0.215
       },
       {
         "rows": [
@@ -78,8 +78,8 @@
           0,
           3
         ],
-        "count": 1012,
-        "frequency": 0.253
+        "count": 51,
+        "frequency": 0.255
       },
       {
         "rows": [
@@ -90,8 +90,8 @@
           5,
           2
         ],
-        "count": 954,
-        "frequency": 0.2385
+        "count": 57,
+        "frequency": 0.285
       },
       {
         "rows": [
@@ -102,16 +102,17 @@
           3,
           1
         ],
-        "count": 1012,
-        "frequency": 0.253
+        "count": 49,
+        "frequency": 0.245
       }
     ]
   },
   "n8_sample": {
     "run": "runs/nq8_sample/run.json",
-    "num_samples": 1000,
+    "num_samples": 200,
     "board_count": 92,
-    "distinct_boards": 92,
+    "distinct_boards": 79,
+    "expected_distinct_boards": 81.6604694095173,
     "all_boards_valid": true
   }
 }

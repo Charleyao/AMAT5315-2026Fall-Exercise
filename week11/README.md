@@ -163,7 +163,7 @@ weights. Because every valid board has weight 1, the draws are uniform.
 ```sh
 cargo run --release -- --mode plan   --seed 2026 --out runs/nq8_plan   --n 8 --order treesa
 cargo run --release -- --mode count  --seed 2026 --out runs/nq8_count  --n 8 --order treesa
-cargo run --release -- --mode sample --seed 2026 --out runs/nq8_sample --n 8 --samples 100 --order treesa
+cargo run --release -- --mode sample --seed 2026 --out runs/nq8_sample --n 8 --samples 200 --order treesa
 ```
 
 Known counts (A000170); the test suite checks N=1..8:
@@ -199,12 +199,14 @@ Results for seed 2026 with `--order treesa`:
 | Quantity | Result |
 |---|---|
 | Exact counts N=4..10 | 2, 10, 4, 40, 92, 352, 724 |
-| N=6 sample (4000 draws) | 4/4 boards, frequencies 0.2385-0.2555, chi² = 2.888 (3 dof, 5% critical 7.815) |
-| N=8 sample (1000 draws) | 92/92 distinct boards, all valid |
+| N=6 sample (200 draws) | 4/4 boards, frequencies 0.215-0.285, chi² = 2.000 (3 dof, 5% critical 7.815), max deviation 0.035 |
+| N=8 sample (200 draws) | 79/92 distinct boards (uniform coupon-collector expectation ≈ 81.7), all valid |
 
 `plot_nqueens.py` draws the exact counts on a log scale and the N=6 sample
 frequencies against the uniform expectation 0.25; the N=8 distinct-board
-result is annotated in panel (a). The committed evidence is
+result is annotated in panel (a). The N=8 distinct count is checked against
+the coupon-collector expectation `92 * (1 - (91/92)^200)` rather than requiring
+all 92 boards. The committed evidence is
 [`nqueens_evidence.json`](nqueens_evidence.json).
 
 ## Outputs

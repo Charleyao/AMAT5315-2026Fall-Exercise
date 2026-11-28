@@ -23,3 +23,18 @@ Work: sum of pair costs, each the product of dimensions in the union of input la
 Largest tensor: maximum entry count among all inputs and intermediates.
 Include per-step costs and retained labels for independent recounting.
 """
+
+[args.bp]
+method = "inference method: exact or bp; default exact"
+damping = "fraction of the proposed message used; required with bp only"
+tolerance = "maximum undamped residual for stopping; required with bp only"
+max-sweeps = "iteration limit, not a convergence claim; required with bp only"
+
+[writes.bp]
+"<out>/run.json" = """
+Observations, BP settings and final marginals.
+At each sweep: node beliefs, undamped residual and cumulative update work.
+Normalize every message proposal. Compute the maximum absolute undamped message
+change at the same state as the recorded beliefs, including the returned state.
+"""
+stdout = "BP sweep, undamped residual and cumulative update work"

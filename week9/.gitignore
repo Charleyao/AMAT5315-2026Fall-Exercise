@@ -4,7 +4,19 @@ __pycache__/
 *.pyc
 .pytest_cache/
 target/
-artifacts/
+
+# Part 4 BP run/verify artifacts are required and tracked.
+!artifacts/
+artifacts/*
+!artifacts/bp-prior/
+!artifacts/bp-prior/run.json
+!artifacts/bp-prior/verify.json
+!artifacts/bp-AD/
+!artifacts/bp-AD/run.json
+!artifacts/bp-AD/verify.json
+!artifacts/bp-ADX/
+!artifacts/bp-ADX/run.json
+!artifacts/bp-ADX/verify.json
 
 # Part 3 requires the saved plans and verification JSONs under runs/.
 # Scratch console logs and Part 2 text logs stay out of Git.

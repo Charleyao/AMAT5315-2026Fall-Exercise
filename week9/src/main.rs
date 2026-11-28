@@ -7,6 +7,8 @@ use std::env;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
+use infer::bp::{BpSettings, run_bp};
+use infer::bp_report::BpRunReport;
 use infer::case::Case;
 use infer::enumeration;
 use infer::network;
@@ -47,12 +49,34 @@ fn run() -> Result<(), String> {
         )
     })?;
 
+    if args.method == Method::Bp {
+        return run_bp_inference(&args, &model, &case);
+    }
+
     match args.ordering {
         None => run_full_inference(&args, &model, &case),
         Some(OrderingMode::Order { method, seed }) => run_order(&args, &model, &case, method, seed),
         Some(OrderingMode::Plan(ref path)) => run_replay(&args, &model, &case, path),
         Some(OrderingMode::Analyze(ref path)) => run_analyze(&args, &model, &case, path),
     }
+}
+
+fn run_bp_inference(args: &Args, model: &Model, case: &Case) -> Result<(), String> {
+    let settings = args
+        .bp
+        .ok_or_else(|| "BP settings were not initialized".to_string())?;
+    let result = run_bp(model, &case.observations, settings)?;
+    let report = BpRunReport::new(
+        case.label,
+        case.observations.clone(),
+        args.model.display().to_string(),
+        model.clone(),
+        result,
+    );
+    let path = report.write(&args.out)?;
+    print!("{}", report.console_summary());
+    println!("wrote {}", path.display());
+    Ok(())
 }
 
 fn run_full_inference(args: &Args, model: &Model, case: &Case) -> Result<(), String> {
@@ -299,8 +323,16 @@ struct Args {
     model: PathBuf,
     evidence: String,
     out: PathBuf,
+    method: Method,
+    bp: Option<BpSettings>,
     ordering: Option<OrderingMode>,
     help: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Method {
+    Exact,
+    Bp,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -322,6 +354,10 @@ impl Args {
         let mut seed: Option<u64> = None;
         let mut plan: Option<PathBuf> = None;
         let mut analyze: Option<PathBuf> = None;
+        let mut method = Method::Exact;
+        let mut damping: Option<f64> = None;
+        let mut tolerance: Option<f64> = None;
+        let mut max_sweeps: Option<usize> = None;
         let mut help = false;
         let mut args = args.peekable();
 
@@ -366,6 +402,37 @@ impl Args {
                             .map_err(|error| format!("invalid --seed value {value:?}: {error}"))?,
                     );
                 }
+                "--method" => {
+                    let value = next_value(&mut args, "--method")?;
+                    method = match value.as_str() {
+                        "exact" => Method::Exact,
+                        "bp" => Method::Bp,
+                        other => {
+                            return Err(format!(
+                                "invalid --method value {other:?}; use exact or bp"
+                            ));
+                        }
+                    };
+                }
+                "--damping" => {
+                    let value = next_value(&mut args, "--damping")?;
+                    damping =
+                        Some(value.parse::<f64>().map_err(|error| {
+                            format!("invalid --damping value {value:?}: {error}")
+                        })?);
+                }
+                "--tolerance" => {
+                    let value = next_value(&mut args, "--tolerance")?;
+                    tolerance = Some(value.parse::<f64>().map_err(|error| {
+                        format!("invalid --tolerance value {value:?}: {error}")
+                    })?);
+                }
+                "--max-sweeps" => {
+                    let value = next_value(&mut args, "--max-sweeps")?;
+                    max_sweeps = Some(value.parse::<usize>().map_err(|error| {
+                        format!("invalid --max-sweeps value {value:?}: {error}")
+                    })?);
+                }
                 "--plan" => {
                     if plan.is_some() {
                         return Err("--plan was provided more than once".to_string());
@@ -388,6 +455,8 @@ impl Args {
                 model: PathBuf::from("asia.uai"),
                 evidence: "prior".to_string(),
                 out: PathBuf::from("artifacts/prior"),
+                method: Method::Exact,
+                bp: None,
                 ordering: None,
                 help,
             });
@@ -406,6 +475,29 @@ impl Args {
             return Err("--order random requires --seed".to_string());
         }
 
+        if method == Method::Bp && mode_count > 0 {
+            return Err(
+                "--method bp cannot be combined with --order, --plan or --analyze".to_string(),
+            );
+        }
+        let bp = if method == Method::Bp {
+            Some(BpSettings {
+                damping: damping
+                    .ok_or_else(|| "--damping is required with --method bp".to_string())?,
+                tolerance: tolerance
+                    .ok_or_else(|| "--tolerance is required with --method bp".to_string())?,
+                max_sweeps: max_sweeps
+                    .ok_or_else(|| "--max-sweeps is required with --method bp".to_string())?,
+            })
+        } else {
+            if damping.is_some() || tolerance.is_some() || max_sweeps.is_some() {
+                return Err(
+                    "--damping, --tolerance and --max-sweeps require --method bp".to_string(),
+                );
+            }
+            None
+        };
+
         let ordering = if let Some(method) = order {
             Some(OrderingMode::Order { method, seed })
         } else if let Some(path) = plan {
@@ -418,6 +510,8 @@ impl Args {
             model: model.ok_or_else(|| "missing --model".to_string())?,
             evidence: evidence.ok_or_else(|| "missing --evidence".to_string())?,
             out: out.ok_or_else(|| "missing --out".to_string())?,
+            method,
+            bp,
             ordering,
             help,
         })
@@ -439,6 +533,10 @@ fn print_help() {
            --order [random|greedy] [--seed N]  plan and execute a scalar query\n\
            --plan <order.json>                replay a saved plan\n\
            --analyze <order.json>             recount costs without contraction\n\
-         Ordering writes <out>/order.json and <out>/complexity.json."
+         Ordering writes <out>/order.json and <out>/complexity.json.\n\
+         \n\
+         Belief propagation:\n\
+           --method bp --damping D --tolerance T --max-sweeps N\n\
+         Writes <out>/run.json with BP settings, history and final marginals."
     );
 }

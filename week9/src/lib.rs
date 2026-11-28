@@ -4,6 +4,8 @@
 //! as tenferro tensors, contract them with einsum on the CPU backend, and
 //! compare the result with an independent exhaustive enumeration.
 
+pub mod bp;
+pub mod bp_report;
 pub mod case;
 pub mod enumeration;
 pub mod network;
@@ -13,6 +15,8 @@ pub mod report;
 pub mod uai;
 pub mod validation;
 
+pub use bp::{BpSettings, run_bp};
+pub use bp_report::BpRunReport;
 pub use case::Case;
 pub use enumeration::{Comparison, EnumerationResult};
 pub use network::ContractionResult;

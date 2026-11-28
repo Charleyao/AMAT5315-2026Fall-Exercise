@@ -1,8 +1,8 @@
-# Week 9 — Parts 2–3: Exact Inference and Contraction Planning
+# Week 9 — Parts 2–4: Exact Inference, Contraction Planning and Belief Propagation
 
 Status: **Part 2 complete — every required check PASS. Part 3 complete — every
-required check PASS.** Part 1, Part 4, belief propagation and Promedus_14 were
-not started. Part 2 results are preserved and unchanged by the Part 3 work.
+required check PASS. Part 4 complete — every required check PASS.** Part 1 and
+Promedus_14 were not started. Parts 2 and 3 results are preserved and unchanged.
 
 This exercise parses the ASIA network from `asia.uai`, builds its factors as
 tenferro tensors, contracts them on the CPU with `tenferro-einsum`, and checks
@@ -213,10 +213,10 @@ UAI factors, evidence factors, observed variables and the open query.
 | `evidence/joint.png` | T,L joint, product of marginals, and dependence |
 | `runs/prior.txt`, `runs/AD.txt`, `runs/ADX.txt` | captured stdout of the three installed `infer` runs |
 
-`artifacts/` is ignored by default; the five small required Part 2 result
-JSONs were explicitly committed. Part 3 `order.json`, `complexity.json` and
-`verify.json` files under `runs/` are tracked; scratch console/text logs remain
-ignored.
+`artifacts/` remains ignored by default except for the explicitly tracked
+Part 2 result JSONs and Part 4 BP `run.json`/`verify.json` files. Part 3
+`order.json`, `complexity.json` and `verify.json` under `runs/` are tracked;
+scratch console/text logs remain ignored.
 
 ## Source files
 
@@ -228,7 +228,7 @@ ignored.
 | `src/validation.rs` | Matrix \(AB\), \(\operatorname{tr}(AB)\) and three-spin Ising ring via tenferro |
 | `src/report.rs` | `run.json` schema and stdout report |
 | `src/case.rs` | prior / AD / ADX evidence definitions |
-| `src/main.rs` | CLI (`--model`, `--evidence`, `--out`, plus Part 3 ordering modes) |
+| `src/main.rs` | CLI (`--model`, `--evidence`, `--out`, Part 3 ordering modes, Part 4 BP mode) |
 | `src/plan.rs` | Contraction planning, retention, serialization, independent cost analysis |
 | `src/plan_exec.rs` | Replay of saved plans with tenferro CPU einsum |
 | `tests/part2.rs` | Parser, axis-order, enumeration-vs-contraction and validation tests |
@@ -239,6 +239,12 @@ ignored.
 | `scripts/plot_orders.py` | Saved random/greedy trees and complexity comparison (`orders.png`) |
 | `scripts/run_all.sh` | Part 2 reproduction sequence |
 | `scripts/run_part3.sh` | Part 3 reproduction sequence |
+| `src/bp.rs` | Sum-product loopy BP, messages, residuals, convergence/accuracy status |
+| `src/bp_report.rs` | BP run.json and console report |
+| `tests/part4.rs` | Nonuniform-tree, observation, residual/bookkeeping and zero-sum tests |
+| `scripts/verify_bp.py` | Independent Python recomputation of BP residual/beliefs |
+| `scripts/plot_bp.py` | `evidence/bp.png` |
+| `scripts/run_part4.sh` | Part 4 reproduction sequence |
 
 # Week 9 — Part 3: Make Exact Contraction Cheaper
 
@@ -427,14 +433,209 @@ cargo +1.96.0 test --release   # 13 tests: 6 Part 2 + 7 Part 3
   one actual omeco result; replay and analysis of that saved plan are
   deterministic. The reported work (52) and tree belong to that saved plan.
 
+# Week 9 — Part 4: Reuse Partial Contractions with Belief Propagation
+
+## Implementation
+
+Part 4 adds sum-product loopy BP on the UAI factor graph. The default
+no-method path remains Part 2 exact inference, and the Part 3 ordering modes are
+unchanged.
+
+| Path | Role |
+|---|---|
+| `src/bp.rs` | Message passing, damping, residual, beliefs, history and convergence/accuracy status |
+| `src/bp_report.rs` | BP `run.json` and stdout report |
+| `tests/part4.rs` | Nonuniform-tree, observation, bookkeeping, zero-normalization and settings tests |
+| `scripts/verify_bp.py` | Independent Python recomputation of F(m), residual and beliefs |
+| `scripts/plot_bp.py` | `evidence/bp.png` |
+| `scripts/run_part4.sh` | Full Part 4 reproduction sequence |
+
+Observations are applied as unary delta factors appended to the original factor
+list. Original UAI factor tables are not mutated. Messages are initialized
+uniformly and updated synchronously.
+
+## Equations
+
+Variable-to-factor message:
+
+$$
+m_{v\to f}(x_v) \propto \prod_{g\in N(v)\setminus\{f\}} m_{g\to v}(x_v)
+$$
+
+Factor-to-variable message:
+
+$$
+m_{f\to v}(x_v) \propto
+\sum_{\mathbf{x}_{f\setminus v}}
+\psi_f(\mathbf{x}_f)
+\prod_{u\in N(f)\setminus\{v\}} m_{u\to f}(x_u)
+$$
+
+Damping:
+
+$$
+m^{(t+1)} = (1-\lambda)\,m^{(t)} + \lambda\,F(m^{(t)})
+$$
+
+Undamped fixed-point residual:
+
+$$
+r_t = \max_{\text{messages},\,x} \left|F(m^{(t)})(x) - m^{(t)}(x)\right|
+$$
+
+Belief:
+
+$$
+b_v(x_v) \propto \prod_{f\in N(v)} m_{f\to v}(x_v)
+$$
+
+The recorded beliefs and residual are evaluated at the same message state,
+including the final returned state. The residual is never the damped step size.
+
+Work is the cumulative count of scalar multiplications in message proposals and
+belief computations. Runtime is wall-clock time around the BP loop.
+
+## Required experiments
+
+```sh
+cargo +1.96.0 install --locked --path .
+
+infer --model asia.uai --evidence prior --method bp --damping 0.5 --tolerance 1e-10 --max-sweeps 1000 --out artifacts/bp-prior
+infer --model asia.uai --evidence AD    --method bp --damping 0.5 --tolerance 1e-10 --max-sweeps 1000 --out artifacts/bp-AD
+infer --model asia.uai --evidence ADX   --method bp --damping 0.5 --tolerance 1e-10 --max-sweeps 1000 --out artifacts/bp-ADX
+```
+
+## Actual convergence results
+
+| Case | Recorded states | Message updates | Final residual | Converged | Accuracy status | Max abs marginal error | Cumulative work | Runtime (latest run) |
+|---|---:|---:|---:|---|---|---:|---:|---:|
+| prior | 54 | **53** | **7.025593e-11** | **true** | `converged_but_inaccurate` | **3.339900e-3** | 10800 | 0.000808 s |
+| AD | 97 | **96** | **8.318732e-11** | **true** | `converged_but_inaccurate` | **1.140696e-2** | 20952 | 0.001394 s |
+| ADX | 99 | **98** | **7.893486e-11** | **true** | `converged_but_inaccurate` | **1.061175e-2** | 21978 | 0.001685 s |
+
+All three cases reach the undamped residual threshold `1e-10`. This is
+convergence of the message iteration, not a claim of exactness.
+
+## Final BP and exact probabilities
+
+Values are \(P(\text{node}=0\text{ yes}\mid\text{evidence})\), rounded to six
+decimals. Full precision is in the saved `run.json` files.
+
+| Node | prior BP | prior exact | AD BP | AD exact | ADX BP | ADX exact |
+|---|---:|---:|---:|---:|---:|---:|
+| A | 0.010000 | 0.010000 | 1.000000 | 1.000000 | 1.000000 | 1.000000 |
+| T | 0.010400 | 0.010400 | 0.085964 | 0.087751 | 0.381100 | 0.391712 |
+| S | 0.500000 | 0.500000 | 0.622333 | 0.625920 | 0.696179 | 0.702025 |
+| L | 0.055000 | 0.055000 | 0.110932 | 0.099525 | 0.445883 | 0.444271 |
+| B | 0.450000 | 0.450000 | 0.802532 | 0.811402 | 0.625094 | 0.628822 |
+| E | 0.064828 | 0.064828 | 0.191349 | 0.182300 | 0.804689 | 0.813769 |
+| X | 0.110290 | 0.110290 | 0.227955 | 0.219539 | 1.000000 | 1.000000 |
+| D | 0.439311 | 0.435971 | 1.000000 | 1.000000 | 1.000000 | 1.000000 |
+
+Largest per-node errors:
+
+- prior: D **3.339900e-3**; X 7.860e-11; other nodes below 1e-12.
+- AD: L **1.140696e-2**, E 9.049e-3, B 8.870e-3, X 8.416e-3, S 3.587e-3, T 1.787e-3.
+- ADX: T **1.061175e-2**, E 9.080e-3, S 5.846e-3, B 3.728e-3, L 1.613e-3.
+
+These nonzero errors are genuine loopy-BP approximation errors and were not
+artificially removed or corrected using the exact result.
+
+## Verification
+
+`scripts/verify_bp.py` independently rebuilds the factor graph, recomputes
+`F(m)` from the saved final messages, recomputes beliefs, and checks every
+history entry against the saved exact marginals. Results:
+
+| Case | Residual abs error | Beliefs max abs error | Exact-error recount diff | Convergence status match | Accuracy status match | All history errors match |
+|---|---:|---:|---:|---|---|---|
+| prior | **0.0** | **0.0** | **0.0** | true | true | true |
+| AD | **0.0** | **0.0** | **0.0** | true | true | true |
+| ADX | **0.0** | **0.0** | **0.0** | true | true | true |
+
+The exact reference is computed by independent enumeration for per-sweep error
+history and verification only; it is never used in the BP messages.
+
+Nonuniform tree test: a 3-variable binary tree with nonuniform factors
+converges in 58 updates with final residual **7.225e-13** and maximum marginal
+error **6.439e-14** versus independent enumeration.
+
+Zero-normalization handling is explicitly tested: zero and non-finite
+normalization sums return a descriptive error instead of dividing by zero.
+
+## Evidence figure
+
+`evidence/bp.png` contains, for prior, AD and ADX:
+
+- undamped residual versus sweeps on a logarithmic axis;
+- maximum absolute marginal error versus sweeps on a logarithmic axis;
+- the `1e-10` convergence threshold;
+- final BP versus exact \(P(\text{yes})\) for all eight nodes;
+- the actual convergence and accuracy statuses.
+
+The figure visibly distinguishes convergence (residual below `1e-10`) from
+accuracy (marginal errors around `1e-2` in loopy cases).
+
+## Part 4 files
+
+| Path | Purpose |
+|---|---|
+| `src/bp.rs` | Loopy sum-product BP engine |
+| `src/bp_report.rs` | BP run artifact and console report |
+| `tests/part4.rs` | 5 Part 4 tests |
+| `scripts/verify_bp.py` | Independent residual/belief/history verification |
+| `scripts/plot_bp.py` | `evidence/bp.png` |
+| `scripts/run_part4.sh` | Full Part 4 reproduction |
+| `artifacts/bp-prior/run.json`, `artifacts/bp-prior/verify.json` | prior BP results and verification |
+| `artifacts/bp-AD/run.json`, `artifacts/bp-AD/verify.json` | AD BP results and verification |
+| `artifacts/bp-ADX/run.json`, `artifacts/bp-ADX/verify.json` | ADX BP results and verification |
+| `evidence/bp.png` | Residual, marginal error and final probability figure |
+
+The BP `run.json` and `verify.json` files are explicitly tracked through
+`week9/.gitignore` exceptions; other files under `artifacts/` remain ignored.
+
+## Reproduce Part 4
+
+```sh
+cd week9
+bash scripts/run_part4.sh
+```
+
+Or run the three `infer` commands above, then:
+
+```sh
+uv sync
+uv run python scripts/verify_bp.py
+uv run python scripts/plot_bp.py
+cargo +1.96.0 test --release   # 18 tests: 6 Part 2 + 7 Part 3 + 5 Part 4
+```
+
+## Limitations
+
+- ASIA is loopy, so BP converges to an approximate fixed point. All three cases
+  are converged but inaccurate at the `1e-2` level for some nodes.
+- The exact reference is used only for diagnostics; message updates never use it.
+- BP does not estimate the evidence mass. The exact evidence mass is reported
+  only as a reference.
+- The experiments use synchronous updates with damping `0.5`; no schedule or
+  damping tuning was performed.
+- `--max-sweeps` is an iteration limit, not a convergence guarantee. If the
+  residual is still above tolerance, the result is recorded as
+  `max_sweeps_reached` rather than claimed as converged.
+- Update work is a scalar-multiplication count, not wall-clock work; runtime
+  includes only the BP loop.
+
 ## Reproduce everything
+
 
 ```sh
 cd week9
 bash scripts/run_all.sh       # Part 2: infer runs, NumPy check, Part 2 figures, tests
 bash scripts/run_part3.sh     # Part 3: order/analyze/replay, orders.png, tests
+bash scripts/run_part4.sh     # Part 4: BP runs, verification, bp.png, tests
 ```
 
-Or follow the individual commands in the **Commands** and **Required
-experiments** sections. The full Rust test suite currently has **13 passing
-tests** (6 Part 2 + 7 Part 3), and the NumPy validation prints `result: PASS`.
+Or follow the individual commands in the **Commands**, **Required experiments**
+and **Reproduce Part 4** sections. The full Rust test suite
+currently has **18 passing tests** (6 Part 2 + 7 Part 3 + 5 Part 4), the NumPy
+validation prints `result: PASS`, and the BP verifier prints `overall: PASS`.

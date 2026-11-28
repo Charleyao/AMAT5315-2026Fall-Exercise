@@ -38,7 +38,13 @@ pub fn enumerate(model: &Model, evidence: &[(usize, usize)]) -> Result<Enumerati
 
     let mut mass = 0.0f64;
     let mut marginals: Vec<Vec<f64>> = model.dims.iter().map(|&dim| vec![0.0; dim]).collect();
-    let mut joint_t_l = vec![vec![0.0; model.dims[3]]; model.dims[1]];
+    // The Part 2 T,L joint is only defined when variables 1 and 3 exist.
+    let has_t_l_joint = model.num_vars() > 3;
+    let mut joint_t_l = if has_t_l_joint {
+        vec![vec![0.0; model.dims[3]]; model.dims[1]]
+    } else {
+        Vec::new()
+    };
     let mut assignment = vec![0usize; model.num_vars()];
 
     for code in 0..model.num_assignments() {
@@ -65,7 +71,9 @@ pub fn enumerate(model: &Model, evidence: &[(usize, usize)]) -> Result<Enumerati
         for (variable, slot) in assignment.iter().enumerate() {
             marginals[variable][*slot] += weight;
         }
-        joint_t_l[assignment[1]][assignment[3]] += weight;
+        if has_t_l_joint {
+            joint_t_l[assignment[1]][assignment[3]] += weight;
+        }
     }
 
     if !(mass.is_finite() && mass > 0.0) {
@@ -140,7 +148,11 @@ pub fn normalization_errors(marginals: &[Vec<f64>], joint_t_l: &[Vec<f64>]) -> (
         .iter()
         .map(|row| (row.iter().sum::<f64>() - 1.0).abs())
         .fold(0.0f64, f64::max);
-    let joint_error = (joint_t_l.iter().flatten().sum::<f64>() - 1.0).abs();
+    let joint_error = if joint_t_l.is_empty() {
+        0.0
+    } else {
+        (joint_t_l.iter().flatten().sum::<f64>() - 1.0).abs()
+    };
     (marginal_error, joint_error)
 }
 

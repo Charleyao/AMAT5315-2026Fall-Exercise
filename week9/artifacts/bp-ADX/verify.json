@@ -1,0 +1,658 @@
+{
+  "schema": "infer-week9-part4-bp-verify-v1",
+  "case": "ADX",
+  "bp_run": "artifacts/bp-ADX/run.json",
+  "exact_run": "artifacts/ADX/run.json",
+  "recomputed": {
+    "final_residual": 7.89348586494043e-11,
+    "converged": true,
+    "beliefs": {
+      "A": [
+        1.0,
+        1.1264415902384855e-28
+      ],
+      "T": [
+        0.3810999748218857,
+        0.6189000251781144
+      ],
+      "S": [
+        0.6961790016488242,
+        0.3038209983511757
+      ],
+      "L": [
+        0.4458831836123825,
+        0.5541168163876175
+      ],
+      "B": [
+        0.625093987102773,
+        0.374906012897227
+      ],
+      "E": [
+        0.8046889993349581,
+        0.1953110006650419
+      ],
+      "X": [
+        1.0,
+        5.880691790621493e-30
+      ],
+      "D": [
+        1.0,
+        6.959591072315476e-31
+      ]
+    },
+    "max_abs_marginal_error_vs_exact": 0.010611745185693633
+  },
+  "reported": {
+    "final_residual": 7.89348586494043e-11,
+    "converged": true,
+    "convergence_status": "converged",
+    "accuracy_status": "converged_but_inaccurate",
+    "max_abs_marginal_error_vs_exact": 0.010611745185693633
+  },
+  "checks": {
+    "residual_abs_error": 0.0,
+    "beliefs_max_abs_error": 0.0,
+    "exact_error_reported_vs_recomputed": 0.0,
+    "converged_reported_matches_independent": true,
+    "accuracy_status_expected": "converged_but_inaccurate",
+    "accuracy_status_matches": true,
+    "history_error_entries": [
+      {
+        "sweep": 0,
+        "recorded_error": 0.5,
+        "recomputed_error": 0.5000000000000002,
+        "error_match": true
+      },
+      {
+        "sweep": 1,
+        "recorded_error": 0.49337748344370863,
+        "recomputed_error": 0.4933774834437088,
+        "error_match": true
+      },
+      {
+        "sweep": 2,
+        "recorded_error": 0.48328690807799446,
+        "recomputed_error": 0.4832869080779947,
+        "error_match": true
+      },
+      {
+        "sweep": 3,
+        "recorded_error": 0.46495619524405507,
+        "recomputed_error": 0.4649561952440553,
+        "error_match": true
+      },
+      {
+        "sweep": 4,
+        "recorded_error": 0.4323943661971831,
+        "recomputed_error": 0.4323943661971833,
+        "error_match": true
+      },
+      {
+        "sweep": 5,
+        "recorded_error": 0.37934809048893214,
+        "recomputed_error": 0.37934809048893237,
+        "error_match": true
+      },
+      {
+        "sweep": 6,
+        "recorded_error": 0.3676182207491403,
+        "recomputed_error": 0.3676182207491403,
+        "error_match": true
+      },
+      {
+        "sweep": 7,
+        "recorded_error": 0.3529922820921473,
+        "recomputed_error": 0.3529922820921473,
+        "error_match": true
+      },
+      {
+        "sweep": 8,
+        "recorded_error": 0.3278021708572769,
+        "recomputed_error": 0.3278021708572769,
+        "error_match": true
+      },
+      {
+        "sweep": 9,
+        "recorded_error": 0.29236513153984484,
+        "recomputed_error": 0.2923651315398449,
+        "error_match": true
+      },
+      {
+        "sweep": 10,
+        "recorded_error": 0.2562845525606744,
+        "recomputed_error": 0.2562845525606745,
+        "error_match": true
+      },
+      {
+        "sweep": 11,
+        "recorded_error": 0.21289705495846956,
+        "recomputed_error": 0.2128970549584696,
+        "error_match": true
+      },
+      {
+        "sweep": 12,
+        "recorded_error": 0.16692851912631762,
+        "recomputed_error": 0.16692851912631768,
+        "error_match": true
+      },
+      {
+        "sweep": 13,
+        "recorded_error": 0.12378526320846694,
+        "recomputed_error": 0.123785263208467,
+        "error_match": true
+      },
+      {
+        "sweep": 14,
+        "recorded_error": 0.10562332182042394,
+        "recomputed_error": 0.10562332182042394,
+        "error_match": true
+      },
+      {
+        "sweep": 15,
+        "recorded_error": 0.08676886784164822,
+        "recomputed_error": 0.08676886784164828,
+        "error_match": true
+      },
+      {
+        "sweep": 16,
+        "recorded_error": 0.06821303660566158,
+        "recomputed_error": 0.06821303660566169,
+        "error_match": true
+      },
+      {
+        "sweep": 17,
+        "recorded_error": 0.05128940576314245,
+        "recomputed_error": 0.05128940576314245,
+        "error_match": true
+      },
+      {
+        "sweep": 18,
+        "recorded_error": 0.03699015401304184,
+        "recomputed_error": 0.03699015401304184,
+        "error_match": true
+      },
+      {
+        "sweep": 19,
+        "recorded_error": 0.02575176358737663,
+        "recomputed_error": 0.02575176358737674,
+        "error_match": true
+      },
+      {
+        "sweep": 20,
+        "recorded_error": 0.017900518877118632,
+        "recomputed_error": 0.017900518877118743,
+        "error_match": true
+      },
+      {
+        "sweep": 21,
+        "recorded_error": 0.014672190349458103,
+        "recomputed_error": 0.014672190349458214,
+        "error_match": true
+      },
+      {
+        "sweep": 22,
+        "recorded_error": 0.011835208111130702,
+        "recomputed_error": 0.011835208111130813,
+        "error_match": true
+      },
+      {
+        "sweep": 23,
+        "recorded_error": 0.009474664364532148,
+        "recomputed_error": 0.00947466436453226,
+        "error_match": true
+      },
+      {
+        "sweep": 24,
+        "recorded_error": 0.007691025493130443,
+        "recomputed_error": 0.007691025493130499,
+        "error_match": true
+      },
+      {
+        "sweep": 25,
+        "recorded_error": 0.007975561234705109,
+        "recomputed_error": 0.007975561234705164,
+        "error_match": true
+      },
+      {
+        "sweep": 26,
+        "recorded_error": 0.00833824615133616,
+        "recomputed_error": 0.008338246151336215,
+        "error_match": true
+      },
+      {
+        "sweep": 27,
+        "recorded_error": 0.008724230067604144,
+        "recomputed_error": 0.008724230067604144,
+        "error_match": true
+      },
+      {
+        "sweep": 28,
+        "recorded_error": 0.00909845261070985,
+        "recomputed_error": 0.009098452610709906,
+        "error_match": true
+      },
+      {
+        "sweep": 29,
+        "recorded_error": 0.009439444493498261,
+        "recomputed_error": 0.009439444493498317,
+        "error_match": true
+      },
+      {
+        "sweep": 30,
+        "recorded_error": 0.009735534731240447,
+        "recomputed_error": 0.009735534731240503,
+        "error_match": true
+      },
+      {
+        "sweep": 31,
+        "recorded_error": 0.009982219885566246,
+        "recomputed_error": 0.009982219885566301,
+        "error_match": true
+      },
+      {
+        "sweep": 32,
+        "recorded_error": 0.010180090449859347,
+        "recomputed_error": 0.010180090449859347,
+        "error_match": true
+      },
+      {
+        "sweep": 33,
+        "recorded_error": 0.010333091871176259,
+        "recomputed_error": 0.010333091871176259,
+        "error_match": true
+      },
+      {
+        "sweep": 34,
+        "recorded_error": 0.010447080162631517,
+        "recomputed_error": 0.010447080162631572,
+        "error_match": true
+      },
+      {
+        "sweep": 35,
+        "recorded_error": 0.010528687208190002,
+        "recomputed_error": 0.010528687208190057,
+        "error_match": true
+      },
+      {
+        "sweep": 36,
+        "recorded_error": 0.010584502118209493,
+        "recomputed_error": 0.010584502118209493,
+        "error_match": true
+      },
+      {
+        "sweep": 37,
+        "recorded_error": 0.010620546053058677,
+        "recomputed_error": 0.010620546053058733,
+        "error_match": true
+      },
+      {
+        "sweep": 38,
+        "recorded_error": 0.010641992619655705,
+        "recomputed_error": 0.010641992619655705,
+        "error_match": true
+      },
+      {
+        "sweep": 39,
+        "recorded_error": 0.010653073170502458,
+        "recomputed_error": 0.010653073170502458,
+        "error_match": true
+      },
+      {
+        "sweep": 40,
+        "recorded_error": 0.010657106119295767,
+        "recomputed_error": 0.010657106119295823,
+        "error_match": true
+      },
+      {
+        "sweep": 41,
+        "recorded_error": 0.0106565978354079,
+        "recomputed_error": 0.010656597835407955,
+        "error_match": true
+      },
+      {
+        "sweep": 42,
+        "recorded_error": 0.010653375199681903,
+        "recomputed_error": 0.010653375199681903,
+        "error_match": true
+      },
+      {
+        "sweep": 43,
+        "recorded_error": 0.010648722834206203,
+        "recomputed_error": 0.010648722834206259,
+        "error_match": true
+      },
+      {
+        "sweep": 44,
+        "recorded_error": 0.010643509126391892,
+        "recomputed_error": 0.010643509126391948,
+        "error_match": true
+      },
+      {
+        "sweep": 45,
+        "recorded_error": 0.010638293514760422,
+        "recomputed_error": 0.010638293514760422,
+        "error_match": true
+      },
+      {
+        "sweep": 46,
+        "recorded_error": 0.010633413057204,
+        "recomputed_error": 0.010633413057204,
+        "error_match": true
+      },
+      {
+        "sweep": 47,
+        "recorded_error": 0.010629049522995926,
+        "recomputed_error": 0.010629049522995926,
+        "error_match": true
+      },
+      {
+        "sweep": 48,
+        "recorded_error": 0.01062527977210409,
+        "recomputed_error": 0.010625279772104146,
+        "error_match": true
+      },
+      {
+        "sweep": 49,
+        "recorded_error": 0.010622112616929413,
+        "recomputed_error": 0.010622112616929469,
+        "error_match": true
+      },
+      {
+        "sweep": 50,
+        "recorded_error": 0.010619515186317596,
+        "recomputed_error": 0.010619515186317652,
+        "error_match": true
+      },
+      {
+        "sweep": 51,
+        "recorded_error": 0.010617431365548824,
+        "recomputed_error": 0.01061743136554888,
+        "error_match": true
+      },
+      {
+        "sweep": 52,
+        "recorded_error": 0.010615794373537601,
+        "recomputed_error": 0.010615794373537657,
+        "error_match": true
+      },
+      {
+        "sweep": 53,
+        "recorded_error": 0.010614535065634922,
+        "recomputed_error": 0.010614535065634978,
+        "error_match": true
+      },
+      {
+        "sweep": 54,
+        "recorded_error": 0.01061358715884142,
+        "recomputed_error": 0.01061358715884142,
+        "error_match": true
+      },
+      {
+        "sweep": 55,
+        "recorded_error": 0.010612890271146758,
+        "recomputed_error": 0.010612890271146813,
+        "error_match": true
+      },
+      {
+        "sweep": 56,
+        "recorded_error": 0.010612391436609192,
+        "recomputed_error": 0.010612391436609192,
+        "error_match": true
+      },
+      {
+        "sweep": 57,
+        "recorded_error": 0.010612045586228303,
+        "recomputed_error": 0.010612045586228303,
+        "error_match": true
+      },
+      {
+        "sweep": 58,
+        "recorded_error": 0.010611815356322496,
+        "recomputed_error": 0.010611815356322496,
+        "error_match": true
+      },
+      {
+        "sweep": 59,
+        "recorded_error": 0.010611670488981262,
+        "recomputed_error": 0.010611670488981262,
+        "error_match": true
+      },
+      {
+        "sweep": 60,
+        "recorded_error": 0.010611587014768498,
+        "recomputed_error": 0.010611587014768553,
+        "error_match": true
+      },
+      {
+        "sweep": 61,
+        "recorded_error": 0.01061154635051198,
+        "recomputed_error": 0.01061154635051198,
+        "error_match": true
+      },
+      {
+        "sweep": 62,
+        "recorded_error": 0.01061153440100504,
+        "recomputed_error": 0.01061153440100504,
+        "error_match": true
+      },
+      {
+        "sweep": 63,
+        "recorded_error": 0.010611540720128154,
+        "recomputed_error": 0.010611540720128154,
+        "error_match": true
+      },
+      {
+        "sweep": 64,
+        "recorded_error": 0.01061155776232059,
+        "recomputed_error": 0.010611557762320645,
+        "error_match": true
+      },
+      {
+        "sweep": 65,
+        "recorded_error": 0.010611580237833707,
+        "recomputed_error": 0.010611580237833762,
+        "error_match": true
+      },
+      {
+        "sweep": 66,
+        "recorded_error": 0.010611604573342426,
+        "recomputed_error": 0.010611604573342481,
+        "error_match": true
+      },
+      {
+        "sweep": 67,
+        "recorded_error": 0.010611628472000922,
+        "recomputed_error": 0.010611628472000922,
+        "error_match": true
+      },
+      {
+        "sweep": 68,
+        "recorded_error": 0.010611650562791397,
+        "recomputed_error": 0.010611650562791453,
+        "error_match": true
+      },
+      {
+        "sweep": 69,
+        "recorded_error": 0.010611670127087303,
+        "recomputed_error": 0.010611670127087303,
+        "error_match": true
+      },
+      {
+        "sweep": 70,
+        "recorded_error": 0.010611686889993477,
+        "recomputed_error": 0.010611686889993477,
+        "error_match": true
+      },
+      {
+        "sweep": 71,
+        "recorded_error": 0.010611700864643192,
+        "recomputed_error": 0.010611700864643248,
+        "error_match": true
+      },
+      {
+        "sweep": 72,
+        "recorded_error": 0.010611712238800253,
+        "recomputed_error": 0.010611712238800308,
+        "error_match": true
+      },
+      {
+        "sweep": 73,
+        "recorded_error": 0.010611721294534582,
+        "recomputed_error": 0.010611721294534637,
+        "error_match": true
+      },
+      {
+        "sweep": 74,
+        "recorded_error": 0.010611728353213445,
+        "recomputed_error": 0.010611728353213445,
+        "error_match": true
+      },
+      {
+        "sweep": 75,
+        "recorded_error": 0.010611733739450568,
+        "recomputed_error": 0.010611733739450568,
+        "error_match": true
+      },
+      {
+        "sweep": 76,
+        "recorded_error": 0.010611737758926432,
+        "recomputed_error": 0.010611737758926487,
+        "error_match": true
+      },
+      {
+        "sweep": 77,
+        "recorded_error": 0.010611740686085891,
+        "recomputed_error": 0.010611740686085946,
+        "error_match": true
+      },
+      {
+        "sweep": 78,
+        "recorded_error": 0.010611742758647902,
+        "recomputed_error": 0.010611742758647957,
+        "error_match": true
+      },
+      {
+        "sweep": 79,
+        "recorded_error": 0.010611744176623084,
+        "recomputed_error": 0.010611744176623139,
+        "error_match": true
+      },
+      {
+        "sweep": 80,
+        "recorded_error": 0.010611745104142478,
+        "recomputed_error": 0.010611745104142534,
+        "error_match": true
+      },
+      {
+        "sweep": 81,
+        "recorded_error": 0.010611745672883366,
+        "recomputed_error": 0.010611745672883421,
+        "error_match": true
+      },
+      {
+        "sweep": 82,
+        "recorded_error": 0.010611745986249144,
+        "recomputed_error": 0.0106117459862492,
+        "error_match": true
+      },
+      {
+        "sweep": 83,
+        "recorded_error": 0.010611746123740051,
+        "recomputed_error": 0.010611746123740107,
+        "error_match": true
+      },
+      {
+        "sweep": 84,
+        "recorded_error": 0.010611746145158363,
+        "recomputed_error": 0.010611746145158418,
+        "error_match": true
+      },
+      {
+        "sweep": 85,
+        "recorded_error": 0.010611746094442709,
+        "recomputed_error": 0.010611746094442709,
+        "error_match": true
+      },
+      {
+        "sweep": 86,
+        "recorded_error": 0.010611746003027722,
+        "recomputed_error": 0.010611746003027778,
+        "error_match": true
+      },
+      {
+        "sweep": 87,
+        "recorded_error": 0.010611745892699309,
+        "recomputed_error": 0.010611745892699309,
+        "error_match": true
+      },
+      {
+        "sweep": 88,
+        "recorded_error": 0.010611745777956427,
+        "recomputed_error": 0.010611745777956427,
+        "error_match": true
+      },
+      {
+        "sweep": 89,
+        "recorded_error": 0.01061174566792189,
+        "recomputed_error": 0.010611745667921946,
+        "error_match": true
+      },
+      {
+        "sweep": 90,
+        "recorded_error": 0.01061174556785277,
+        "recomputed_error": 0.010611745567852826,
+        "error_match": true
+      },
+      {
+        "sweep": 91,
+        "recorded_error": 0.010611745480310852,
+        "recomputed_error": 0.010611745480310908,
+        "error_match": true
+      },
+      {
+        "sweep": 92,
+        "recorded_error": 0.010611745406049922,
+        "recomputed_error": 0.010611745406049922,
+        "error_match": true
+      },
+      {
+        "sweep": 93,
+        "recorded_error": 0.010611745344673018,
+        "recomputed_error": 0.010611745344673074,
+        "error_match": true
+      },
+      {
+        "sweep": 94,
+        "recorded_error": 0.010611745295107444,
+        "recomputed_error": 0.0106117452951075,
+        "error_match": true
+      },
+      {
+        "sweep": 95,
+        "recorded_error": 0.010611745255937666,
+        "recomputed_error": 0.010611745255937721,
+        "error_match": true
+      },
+      {
+        "sweep": 96,
+        "recorded_error": 0.010611745225630576,
+        "recomputed_error": 0.010611745225630631,
+        "error_match": true
+      },
+      {
+        "sweep": 97,
+        "recorded_error": 0.010611745202679934,
+        "recomputed_error": 0.01061174520267999,
+        "error_match": true
+      },
+      {
+        "sweep": 98,
+        "recorded_error": 0.010611745185693633,
+        "recomputed_error": 0.010611745185693633,
+        "error_match": true
+      }
+    ],
+    "all_history_errors_match": true
+  },
+  "passed": true
+}

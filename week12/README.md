@@ -253,6 +253,16 @@ curves, with mean values in the legends and the tree-reduction and LP-cost
 ratios annotated.  It also prints the per-rule means and the complete
 workshop trace.
 
+```sh
+python plot_neural_bnb.py     # reads model.json, bnb_strong dataset, eval_test
+```
+
+Writes `artifacts/neural_bnb.png`: panel (a) training/validation
+cross-entropy with the best checkpoint marked, panel (b) independently sorted
+explored nodes for most-frac, neural and strong on the 16 unseen seed-3026
+instances.  It prints the split counts, parity error, exactness checks, mean
+nodes/times and the largest neural saving with its first two splits.
+
 ## Tests and verification
 
 ```sh

@@ -166,11 +166,14 @@ cargo run --release -- --mode count  --seed 2026 --out runs/nq8_count  --n 8 --o
 cargo run --release -- --mode sample --seed 2026 --out runs/nq8_sample --n 8 --samples 100 --order treesa
 ```
 
-Known counts (A000170) verified by the tests:
+Known counts (A000170); the test suite checks N=1..8:
 
-| N | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| boards | 1 | 0 | 0 | 2 | 10 | 4 | 40 | 92 | 352 |
+| N | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| boards | 1 | 0 | 0 | 2 | 10 | 4 | 40 | 92 |
+
+The independent verifier also reproduces N=9 (352) and N=10 (724) from saved
+treesa runs.
 
 For N=8, treesa gives `sc = 22` (the dense metric; the sparse contraction
 stores far fewer entries) and counts 92 boards; greedy gives `sc = 64`.

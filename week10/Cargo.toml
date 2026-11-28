@@ -1,0 +1,12 @@
+[package]
+name = "week10-svd"
+version = "0.1.0"
+edition = "2021"
+description = "Week 10: generate a 512x512 standard-normal Gaussian matrix and save its SVD / truncated-SVD reconstructions"
+
+[dependencies]
+# Linear algebra (lib name is `faer`); SVD used here.
+t4a-faer = "0.33"
+# Seeded RNG: StdRng (ChaCha12) + standard normal distribution.
+rand = "0.9"
+rand_distr = "0.5"

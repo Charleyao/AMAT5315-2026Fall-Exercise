@@ -1,0 +1,5 @@
+# Rust build output.
+/target/
+# Raw evidence produced by branchopt runs.
+/artifacts/
+/runs/

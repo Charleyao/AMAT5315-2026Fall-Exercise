@@ -1,0 +1,23 @@
+[package]
+name = "branchopt"
+version = "0.1.0"
+edition = "2021"
+description = "Week 12: branchopt - spin-glass integer programs and branching rules"
+
+[[bin]]
+name = "branchopt"
+path = "src/main.rs"
+
+[lib]
+name = "branchopt"
+path = "src/lib.rs"
+
+[dependencies]
+anyhow = "1"
+clap = { version = "4", features = ["derive"] }
+highs = "2.2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[dev-dependencies]
+tempfile = "3"

@@ -422,6 +422,41 @@ The script compares against exact periodic spin enumeration and re-derives
 | `L=2`, `h=0.0025` specific heat | `c_V = 0.404281937494261`, exact `0.404278232807900`, error `3.7e-6` | < 1e-3 |
 | Rebuild `logZ` from saved scales + split factors | error `0` / `1.8e-15`; final-tensor difference `~1e-16` | < 1e-8 |
 
+### Required L=1024 case
+
+Reinstalled and run with:
+
+```sh
+cd week10
+cargo install --path . --force
+thermo --method trg --l 1024 --k 0.44 --chi 16 --out runs/trg1024
+```
+
+| Quantity | Value |
+|---|---|
+| `logZ` | 973837.657783215749077 |
+| `g = logZ/L²` | 0.928723962577072 |
+| solver time | 1.186640 s |
+| TRG steps | 20 |
+| maximum retained bond dimension | 16 |
+| final tensor dimension | 16 |
+| periodic closure `z` | 1.978318730791388 |
+| peak RSS | ≈ 13 MB |
+
+The run is sequential (`Par::Seq` SVD, no worker threads), so it is safe on WSL.
+
+```sh
+cd week10
+../week6/.venv/bin/python verify_trg1024.py
+```
+
+The verifier checks all 20 step directories, the binary split-factor and
+singular-value files, `log_contribution = N log(scale)` and the cumulative
+scale, and rebuilds the final tensor from the saved factors and scales.
+Reconstructed `logZ` and `g` agree with the reported values to **0** absolute
+error, and the rebuilt final tensor differs from `final_tensor.bin` by
+`2.8e-16`. All checks pass.
+
 All TRG jobs run sequentially (`Par::Seq` SVD, no worker threads), and the
 regrouping uses the matrix-product contraction `X Y` for efficiency. Part 1 and
 the Boundary-MPS path are unchanged. The large-scale TRG temperature sweep is

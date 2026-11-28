@@ -30,9 +30,11 @@ min  sum_e J_e (1 - 2 z_e) + sum_i h_i (1 - 2 x_i),  x_i binary, z_e in [0,1]
 - HiGHS options from the design: `presolve = false`, `threads = 1`.
   (HiGHS 2.4 accepts only the string form `"presolve" -> "off"`; the boolean
   setter reports `TrySetOptionError`.)
-- Instances come from the design's SplitMix64 generator, including the
-  "consume the first draw" rule, the degree-2 seeding phase, lexicographic
-  bond order, and couplings that alternate with `next() & 1`.
+- Instances come from the design's SplitMix64 generator.  For instance `id`
+  the state is the **first `next()` return value** of a generator seeded with
+  `seed XOR (id * 0xD1B54A32D192ED03)` -- that value becomes the new state
+  (it is not merely a discarded draw).  The rest is the degree-2 seeding
+  phase, lexicographic bond order, and couplings chosen by `next() & 1`.
 
 Note: because phase 1 enforces degree >= 2 before the `|E| < m` loop, the
 actual bond count can exceed `m` on small instances (e.g. `n=8, m=10` gives
@@ -44,12 +46,12 @@ actual bond count can exceed `m` on small instances (e.g. `n=8, m=10` gives
 | metric | value |
 |---|---|
 | LP bound | **-52.0** for all 16 instances |
-| integer optimum | -42 … -34 (mean -37.125) |
-| gap (int - LP) | mean 14.875, max 18 |
-| relative gap | mean 0.406, max 0.529 |
+| integer optimum | -44 … -35 (mean -38.25) |
+| gap (int - LP) | **mean 13.75**, max 17 |
+| relative gap | mean 0.3645, max 0.4857 |
 | fractional spins | 22 / 22 on every instance |
-| nearest-rounded energy | mean 1.375 |
-| excess over integer optimum | mean 38.5, max 50 |
+| nearest-rounded energy | mean -4.0 |
+| excess over integer optimum | mean 34.25, max 60 |
 | instances where rounding is not optimal | 16 / 16 |
 
 Key observation: at `x_i = 1/2` every bond constraint allows the value that
@@ -71,8 +73,9 @@ Benchmarks required by the design:
   **infeasible** (`4*2 + 7*3 = 29 > 28`); exact integer optimum **27** at
   `(3, 2)`.
 
-Runtime: 16 instances take ~1.28 s total (mean 80 ms, max 167 ms) in the debug
-build; the time is HiGHS MILP work.
+Runtime (release build): 16 instances take ~1.09 s total (mean 68 ms, max
+133 ms); almost all of it is HiGHS MILP work, which is why release and debug
+timings are close.
 
 ## Tests and verification
 

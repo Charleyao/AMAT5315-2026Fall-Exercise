@@ -13,14 +13,15 @@ impl SplitMix64 {
         Self { state }
     }
 
-    /// Create the generator for instance `id`: the state starts at
-    /// `seed XOR (id * 0xD1B54A32D192ED03)` and the first `next()` value is
-    /// consumed, so the instance's first draw is the generator's second output.
+    /// Create the generator for instance `id`.
+    ///
+    /// The design seeds a throw-away generator with
+    /// `seed XOR (id * 0xD1B54A32D192ED03)` and uses that generator's *first
+    /// `next()` return value* as the instance state (it is the state, not just
+    /// a discarded draw).
     pub fn for_instance(seed: u64, id: u64) -> Self {
-        let state = seed ^ id.wrapping_mul(0xD1B5_4A32_D192_ED03);
-        let mut rng = Self::new(state);
-        let _ = rng.next_u64(); // the design starts the instance after one draw
-        rng
+        let mut seeder = Self::new(seed ^ id.wrapping_mul(0xD1B5_4A32_D192_ED03));
+        Self::new(seeder.next_u64())
     }
 
     /// One SplitMix64 output (state advances by the golden-ratio increment).

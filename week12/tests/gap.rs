@@ -22,11 +22,19 @@ fn splitmix_matches_reference_vectors() {
 }
 
 #[test]
-fn instance_generator_consumes_first_draw() {
-    let mut direct = SplitMix64::new(2026);
-    let _ = direct.next_u64();
-    let mut per_instance = SplitMix64::for_instance(2026, 0);
-    assert_eq!(direct.next_u64(), per_instance.next_u64());
+fn instance_state_is_first_return_value() {
+    // The design says: state = first next() of the generator seeded with
+    // seed XOR (id * constant).  The returned value becomes the new state.
+    let seed: u64 = 2026;
+    for id in 0..4u64 {
+        let mut seeder = SplitMix64::new(seed ^ id.wrapping_mul(0xD1B5_4A32_D192_ED03));
+        let state = seeder.next_u64();
+        let mut expected = SplitMix64::new(state);
+        let mut got = SplitMix64::for_instance(seed, id);
+        for _ in 0..8 {
+            assert_eq!(expected.next_u64(), got.next_u64(), "id {id}");
+        }
+    }
 }
 
 #[test]

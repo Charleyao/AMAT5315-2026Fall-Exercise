@@ -1,10 +1,37 @@
-# Week 10 — Gaussian matrix SVD (Rust)
+# Week 10 — Gaussian SVD, Boundary MPS and Periodic TRG (Rust)
+
+Week 10 contains three parts: Gaussian-matrix SVD (Part 1), the open-square
+boundary MPS and its temperature study (Part 2), and the periodic TRG solver and
+its critical-temperature study (Part 3).
 
 Generate a 512×512 matrix of independent standard-normal Gaussian entries with a
 fixed seed, compute its singular values, and save the matrix together with
 truncated-SVD reconstructions at ranks 16, 64, 128, 256, and 512.
 
-All generated numerical data lives in `runs/svd/` (Git-ignored).
+All generated numerical data lives under `runs/` and all figures under
+`artifacts/`; both are Git-ignored.
+
+## Scope, environment and data sources
+
+| Part | Program | Boundary condition | Main output |
+|---|---|---|---|
+| 1 | `src/main.rs` (`week10-svd`) | dense 512×512 matrix, no lattice | matrix, singular values, truncated-SVD reconstructions, `artifacts/svd.png` |
+| 2 | `thermo --method boundary` | open square edges | logZ/g, MPS evidence, `artifacts/boundary-critical.png` |
+| 3 | `thermo --method trg` | periodic square | per-step TRG evidence, `artifacts/trg-critical.png` |
+
+**Environment.** Rust 1.98.1 (`rustc`/`cargo` 1.98.1) and Python 3.14 with
+NumPy 2.5.4 and Matplotlib 3.11.2. Verification and plotting use the repository
+virtual environment, e.g. `../week6/.venv/bin/python`.
+
+**Data sources.** No external data are used. The Part 1 matrix is generated
+from `rand::rngs::StdRng` seeded with 2026; the Ising inputs are generated from
+the Boltzmann weights at the stated `K` and bond dimension `chi`. Exact
+reference values are computed independently in the verification scripts by
+exhaustive spin enumeration (small lattices) or the Onsager formula.
+
+**Execution.** The solvers run sequentially (`Par::Seq`); the sweep scripts run
+one solver process at a time. Peak memory is about 13 MB for the L=1024 chi=16
+TRG run and about 128 MB for a chi=32 TRG run.
 
 ## Random generator
 
@@ -33,6 +60,9 @@ Resolved versions are pinned in `Cargo.lock`.
 
 `t4a-faer` is used with its default feature set; `Mat::svd` is run with
 `Par::Seq` (sequential, deterministic execution).
+
+Python verification and plotting use `numpy` 2.5.4 and `matplotlib` 3.11.2 from
+the repository virtual environment (`../week6/.venv`).
 
 ## Reproduce
 

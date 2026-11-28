@@ -40,7 +40,7 @@ pub struct BpMessages {
 pub struct SweepRecord {
     pub sweep: usize,
     pub residual: f64,
-    pub max_abs_marginal_error: f64,
+    pub max_abs_marginal_error: Option<f64>,
     pub cumulative_update_work: u64,
     pub beliefs: Vec<Vec<f64>>,
 }
@@ -66,8 +66,8 @@ pub struct BpResult {
     pub cumulative_update_work: u64,
     pub runtime_seconds: f64,
     pub final_messages: BpMessages,
-    pub exact_reference: ExactReference,
-    pub max_abs_marginal_error: f64,
+    pub exact_reference: Option<ExactReference>,
+    pub max_abs_marginal_error: Option<f64>,
     pub per_node_max_abs_error: Vec<f64>,
 }
 
@@ -80,6 +80,34 @@ pub fn run_bp(
     model: &Model,
     evidence: &[(usize, usize)],
     settings: BpSettings,
+) -> Result<BpResult, String> {
+    let exact = enumeration::enumerate(model, evidence)?;
+    let exact_reference = ExactReference {
+        evidence_mass: exact.evidence_mass,
+        marginals: exact.marginals,
+    };
+    run_bp_with_optional_reference(model, evidence, settings, Some(exact_reference))
+}
+
+/// Run BP without exhaustive enumeration.  Use this for large benchmarks
+/// where enumeration is impossible; accuracy can be checked later against a
+/// separately computed exact reference.
+///
+/// # Errors
+/// Same as [`run_bp`], except no exact-reference enumeration is attempted.
+pub fn run_bp_without_reference(
+    model: &Model,
+    evidence: &[(usize, usize)],
+    settings: BpSettings,
+) -> Result<BpResult, String> {
+    run_bp_with_optional_reference(model, evidence, settings, None)
+}
+
+fn run_bp_with_optional_reference(
+    model: &Model,
+    evidence: &[(usize, usize)],
+    settings: BpSettings,
+    exact_reference: Option<ExactReference>,
 ) -> Result<BpResult, String> {
     if !settings.damping.is_finite() || !(0.0..=1.0).contains(&settings.damping) {
         return Err(format!(
@@ -99,11 +127,6 @@ pub fn run_bp(
 
     let factors = factors_with_evidence(model, evidence)?;
     let factor_graph = FactorGraph::new(model, &factors)?;
-    let exact = enumeration::enumerate(model, evidence)?;
-    let exact_reference = ExactReference {
-        evidence_mass: exact.evidence_mass,
-        marginals: exact.marginals,
-    };
 
     let mut messages = factor_graph.uniform_messages();
     let mut history = Vec::new();
@@ -117,7 +140,9 @@ pub fn run_bp(
         let residual = messages.max_abs_difference(&proposals);
         let (beliefs, belief_work) = factor_graph.beliefs(&messages)?;
         cumulative_update_work += proposal_work + belief_work;
-        let max_abs_marginal_error = max_abs_error(&beliefs, &exact_reference.marginals);
+        let max_abs_marginal_error = exact_reference
+            .as_ref()
+            .map(|reference| max_abs_error(&beliefs, &reference.marginals));
 
         history.push(SweepRecord {
             sweep,
@@ -145,25 +170,35 @@ pub fn run_bp(
 
     let final_sweep = last_record.sweep;
     let message_updates = final_sweep;
-    let per_node_max_abs_error: Vec<f64> = final_beliefs
-        .iter()
-        .zip(&exact_reference.marginals)
-        .map(|(bp, exact)| max_abs_error_slice(bp, exact))
-        .collect();
-    let max_abs_marginal_error = per_node_max_abs_error
-        .iter()
-        .copied()
-        .fold(0.0f64, f64::max);
+    let per_node_max_abs_error: Vec<f64> = exact_reference
+        .as_ref()
+        .map(|reference| {
+            final_beliefs
+                .iter()
+                .zip(&reference.marginals)
+                .map(|(bp, exact)| max_abs_error_slice(bp, exact))
+                .collect()
+        })
+        .unwrap_or_default();
+    let max_abs_marginal_error = exact_reference.as_ref().map(|_| {
+        per_node_max_abs_error
+            .iter()
+            .copied()
+            .fold(0.0f64, f64::max)
+    });
     let convergence_status = if converged {
         "converged"
     } else {
         "max_sweeps_reached"
     };
-    let accuracy_status = match (converged, max_abs_marginal_error <= settings.tolerance) {
-        (true, true) => "converged_and_accurate",
-        (true, false) => "converged_but_inaccurate",
-        (false, true) => "not_converged_but_accurate",
-        (false, false) => "not_converged_and_inaccurate",
+    let accuracy_status = match max_abs_marginal_error {
+        Some(error) => match (converged, error <= settings.tolerance) {
+            (true, true) => "converged_and_accurate",
+            (true, false) => "converged_but_inaccurate",
+            (false, true) => "not_converged_but_accurate",
+            (false, false) => "not_converged_and_inaccurate",
+        },
+        None => "reference_not_available",
     };
 
     Ok(BpResult {

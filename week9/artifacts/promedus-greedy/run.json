@@ -1,0 +1,419 @@
+{
+  "benchmark": "Promedus_14",
+  "evidence_file": "promedus/Promedus_14.uai.evid",
+  "log10_evidence": -7.806746304582436,
+  "log10_evidence_from_query": -7.806746304582437,
+  "log10_evidence_match_abs": 8.881784197001252e-16,
+  "method": "greedy",
+  "model": "promedus/Promedus_14.uai",
+  "observations": {
+    "B": 1,
+    "v123": 1,
+    "v14": 1,
+    "v147": 1,
+    "v26": 1,
+    "v28": 1,
+    "v29": 1,
+    "v41": 1,
+    "v47": 1
+  },
+  "planning_runtime_seconds": 0.609457804,
+  "published": {
+    "log10_pr": -7.80675,
+    "log10_pr_abs_error": 3.69541756395364e-6,
+    "query_marginal_abs_errors": [
+      {
+        "abs_error": [
+          2.5818897464446877e-7,
+          2.5818897478324665e-7
+        ],
+        "variable": 59
+      },
+      {
+        "abs_error": [
+          4.3231919044650624e-7,
+          4.3231919064079527e-7
+        ],
+        "variable": 102
+      },
+      {
+        "abs_error": [
+          1.8380890309810383e-8,
+          1.8380890476343836e-8
+        ],
+        "variable": 139
+      }
+    ],
+    "query_marginals": [
+      [
+        0.802412,
+        0.197588
+      ],
+      [
+        0.850247,
+        0.149753
+      ],
+      [
+        0.382478,
+        0.617522
+      ]
+    ]
+  },
+  "query": {
+    "complexity_file": "complexity-query.json",
+    "largest_intermediate": {
+      "id": 721,
+      "kind": "intermediate",
+      "label_names": [
+        "v12",
+        "v49",
+        "v53",
+        "v58",
+        "v59",
+        "v67",
+        "v75",
+        "v84",
+        "v91",
+        "v102",
+        "v124",
+        "v127",
+        "v139",
+        "v163",
+        "v171",
+        "v180",
+        "v204",
+        "v222",
+        "v279",
+        "v334"
+      ],
+      "labels": [
+        12,
+        49,
+        53,
+        58,
+        59,
+        67,
+        75,
+        84,
+        91,
+        102,
+        124,
+        127,
+        139,
+        163,
+        171,
+        180,
+        204,
+        222,
+        279,
+        334
+      ],
+      "size": 1048576,
+      "step": 298
+    },
+    "largest_tensor_size": 1048576,
+    "log10_scale": -8.016237921997872,
+    "log10_total": -7.806746304582437,
+    "memory_estimate": {
+      "bytes_per_entry": 8,
+      "estimated_bytes": 33554432,
+      "estimated_mib": 32.0,
+      "largest_entries": 1048576,
+      "limit_mib": 2048.0,
+      "passes": true,
+      "simultaneous_copies": 4
+    },
+    "order_file": "order-query.json",
+    "rescaled_steps": 422,
+    "runtime_seconds": 0.05933584,
+    "search": {
+      "omeco_version": "0.2.6",
+      "run_costs": [
+        {
+          "estimated_mib": 128.0,
+          "largest_tensor_size": 4194304,
+          "memory_passes": true,
+          "run": 0,
+          "work": 2564583754
+        },
+        {
+          "estimated_mib": 256.0,
+          "largest_tensor_size": 8388608,
+          "memory_passes": true,
+          "run": 1,
+          "work": 8822555866
+        },
+        {
+          "estimated_mib": 128.0,
+          "largest_tensor_size": 4194304,
+          "memory_passes": true,
+          "run": 2,
+          "work": 892942530
+        },
+        {
+          "estimated_mib": 64.0,
+          "largest_tensor_size": 2097152,
+          "memory_passes": true,
+          "run": 3,
+          "work": 1163043522
+        },
+        {
+          "estimated_mib": 256.0,
+          "largest_tensor_size": 8388608,
+          "memory_passes": true,
+          "run": 4,
+          "work": 2589714378
+        },
+        {
+          "estimated_mib": 32.0,
+          "largest_tensor_size": 1048576,
+          "memory_passes": true,
+          "run": 5,
+          "work": 302086618
+        },
+        {
+          "estimated_mib": 256.0,
+          "largest_tensor_size": 8388608,
+          "memory_passes": true,
+          "run": 6,
+          "work": 4597531322
+        },
+        {
+          "estimated_mib": 32.0,
+          "largest_tensor_size": 1048576,
+          "memory_passes": true,
+          "run": 7,
+          "work": 363386894
+        },
+        {
+          "estimated_mib": 256.0,
+          "largest_tensor_size": 8388608,
+          "memory_passes": true,
+          "run": 8,
+          "work": 1752819562
+        },
+        {
+          "estimated_mib": 4096.0,
+          "largest_tensor_size": 134217728,
+          "memory_passes": false,
+          "run": 9,
+          "work": 78150886986
+        },
+        {
+          "estimated_mib": 256.0,
+          "largest_tensor_size": 8388608,
+          "memory_passes": true,
+          "run": 10,
+          "work": 819578506
+        },
+        {
+          "estimated_mib": 512.0,
+          "largest_tensor_size": 16777216,
+          "memory_passes": true,
+          "run": 11,
+          "work": 3396612322
+        }
+      ],
+      "runs": 12,
+      "selected_run": 5,
+      "selection": "minimum independently recounted work among plans passing the memory limit",
+      "strategy": "multi_start_greedy"
+    },
+    "steps": 422,
+    "work": 302086618
+  },
+  "query_joint": [
+    0.035481761773411745,
+    0.19739542379880426,
+    0.14946014810930977,
+    0.00014064793758388966,
+    0.6173172069922989,
+    0.00005217511629464969,
+    0.00015262493600499494,
+    1.1336291974740346e-8
+  ],
+  "query_marginals": {
+    "102": [
+      0.8502465676808095,
+      0.14975343231919064
+    ],
+    "139": [
+      0.3824779816191097,
+      0.6175220183808905
+    ],
+    "59": [
+      0.8024117418110254,
+      0.1975882581889748
+    ]
+  },
+  "query_vars": [
+    59,
+    102,
+    139
+  ],
+  "scalar": {
+    "complexity_file": "complexity-scalar.json",
+    "largest_intermediate": {
+      "id": 841,
+      "kind": "intermediate",
+      "label_names": [
+        "v12",
+        "v49",
+        "v56",
+        "v59",
+        "v67",
+        "v91",
+        "v124",
+        "v126",
+        "v127",
+        "v129",
+        "v139",
+        "v167",
+        "v176",
+        "v190",
+        "v204",
+        "v225",
+        "v242",
+        "v259",
+        "v288",
+        "v350"
+      ],
+      "labels": [
+        12,
+        49,
+        56,
+        59,
+        67,
+        91,
+        124,
+        126,
+        127,
+        129,
+        139,
+        167,
+        176,
+        190,
+        204,
+        225,
+        242,
+        259,
+        288,
+        350
+      ],
+      "size": 1048576,
+      "step": 418
+    },
+    "largest_tensor_size": 1048576,
+    "log10_scale": -7.806746304582436,
+    "log10_total": -7.806746304582436,
+    "memory_estimate": {
+      "bytes_per_entry": 8,
+      "estimated_bytes": 33554432,
+      "estimated_mib": 32.0,
+      "largest_entries": 1048576,
+      "limit_mib": 2048.0,
+      "passes": true,
+      "simultaneous_copies": 4
+    },
+    "order_file": "order-scalar.json",
+    "rescaled_steps": 422,
+    "runtime_seconds": 0.065850306,
+    "search": {
+      "omeco_version": "0.2.6",
+      "run_costs": [
+        {
+          "estimated_mib": 512.0,
+          "largest_tensor_size": 16777216,
+          "memory_passes": true,
+          "run": 0,
+          "work": 17749889063
+        },
+        {
+          "estimated_mib": 1024.0,
+          "largest_tensor_size": 33554432,
+          "memory_passes": true,
+          "run": 1,
+          "work": 6556435955
+        },
+        {
+          "estimated_mib": 4096.0,
+          "largest_tensor_size": 134217728,
+          "memory_passes": false,
+          "run": 2,
+          "work": 140182961675
+        },
+        {
+          "estimated_mib": 32.0,
+          "largest_tensor_size": 1048576,
+          "memory_passes": true,
+          "run": 3,
+          "work": 161563963
+        },
+        {
+          "estimated_mib": 64.0,
+          "largest_tensor_size": 2097152,
+          "memory_passes": true,
+          "run": 4,
+          "work": 1248953875
+        },
+        {
+          "estimated_mib": 256.0,
+          "largest_tensor_size": 8388608,
+          "memory_passes": true,
+          "run": 5,
+          "work": 1505278499
+        },
+        {
+          "estimated_mib": 256.0,
+          "largest_tensor_size": 8388608,
+          "memory_passes": true,
+          "run": 6,
+          "work": 3398667779
+        },
+        {
+          "estimated_mib": 128.0,
+          "largest_tensor_size": 4194304,
+          "memory_passes": true,
+          "run": 7,
+          "work": 1401907055
+        },
+        {
+          "estimated_mib": 512.0,
+          "largest_tensor_size": 16777216,
+          "memory_passes": true,
+          "run": 8,
+          "work": 5715008043
+        },
+        {
+          "estimated_mib": 64.0,
+          "largest_tensor_size": 2097152,
+          "memory_passes": true,
+          "run": 9,
+          "work": 662824555
+        },
+        {
+          "estimated_mib": 64.0,
+          "largest_tensor_size": 2097152,
+          "memory_passes": true,
+          "run": 10,
+          "work": 631452375
+        },
+        {
+          "estimated_mib": 512.0,
+          "largest_tensor_size": 16777216,
+          "memory_passes": true,
+          "run": 11,
+          "work": 10934186587
+        }
+      ],
+      "runs": 12,
+      "selected_run": 3,
+      "selection": "minimum independently recounted work among plans passing the memory limit",
+      "strategy": "multi_start_greedy"
+    },
+    "steps": 422,
+    "work": 161563963
+  },
+  "schema": "infer-week9-promedus-exact-v1",
+  "total_runtime_seconds": 0.73464395
+}

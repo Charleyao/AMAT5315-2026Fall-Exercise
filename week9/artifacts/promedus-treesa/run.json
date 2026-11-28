@@ -1,0 +1,253 @@
+{
+  "benchmark": "Promedus_14",
+  "evidence_file": "promedus/Promedus_14.uai.evid",
+  "log10_evidence": -7.806746304582434,
+  "log10_evidence_from_query": -7.8067463045824335,
+  "log10_evidence_match_abs": 8.881784197001252e-16,
+  "method": "treesa",
+  "model": "promedus/Promedus_14.uai",
+  "observations": {
+    "B": 1,
+    "v123": 1,
+    "v14": 1,
+    "v147": 1,
+    "v26": 1,
+    "v28": 1,
+    "v29": 1,
+    "v41": 1,
+    "v47": 1
+  },
+  "planning_runtime_seconds": 6.417549705,
+  "published": {
+    "log10_pr": -7.80675,
+    "log10_pr_abs_error": 3.695417565729997e-6,
+    "query_marginal_abs_errors": [
+      {
+        "abs_error": [
+          2.581889749775357e-7,
+          2.5818897500529125e-7
+        ],
+        "variable": 59
+      },
+      {
+        "abs_error": [
+          4.3231919055752854e-7,
+          4.3231919052977297e-7
+        ],
+        "variable": 102
+      },
+      {
+        "abs_error": [
+          1.838089019878808e-8,
+          1.838089025429923e-8
+        ],
+        "variable": 139
+      }
+    ],
+    "query_marginals": [
+      [
+        0.802412,
+        0.197588
+      ],
+      [
+        0.850247,
+        0.149753
+      ],
+      [
+        0.382478,
+        0.617522
+      ]
+    ]
+  },
+  "query": {
+    "complexity_file": "complexity-query.json",
+    "largest_intermediate": {
+      "id": 612,
+      "kind": "intermediate",
+      "label_names": [
+        "v12",
+        "v43",
+        "v53",
+        "v59",
+        "v124",
+        "v127",
+        "v139",
+        "v167",
+        "v175",
+        "v191",
+        "v204",
+        "v228",
+        "v245",
+        "v260",
+        "v289",
+        "v350",
+        "v406"
+      ],
+      "labels": [
+        12,
+        43,
+        53,
+        59,
+        124,
+        127,
+        139,
+        167,
+        175,
+        191,
+        204,
+        228,
+        245,
+        260,
+        289,
+        350,
+        406
+      ],
+      "size": 131072,
+      "step": 189
+    },
+    "largest_tensor_size": 131072,
+    "log10_scale": -8.016237921997869,
+    "log10_total": -7.8067463045824335,
+    "memory_estimate": {
+      "bytes_per_entry": 8,
+      "estimated_bytes": 4194304,
+      "estimated_mib": 4.0,
+      "largest_entries": 131072,
+      "limit_mib": 2048.0,
+      "passes": true,
+      "simultaneous_copies": 4
+    },
+    "order_file": "order-query.json",
+    "rescaled_steps": 422,
+    "runtime_seconds": 0.026300614,
+    "search": {
+      "betas": 300,
+      "decomposition": "tree",
+      "initializer": "greedy",
+      "niters": 50,
+      "ntrials": 10,
+      "omeco_trial_seed_base": 42,
+      "omeco_version": "0.2.6",
+      "rw_weight": 0.0,
+      "sc_weight": 0.0,
+      "score": "time_optimized",
+      "seed": 42,
+      "seed_note": "omeco 0.2.6 seeds trial t with 42+t; stored seed identifies this search configuration",
+      "strategy": "omeco_treesa",
+      "tc_weight": 1.0
+    },
+    "steps": 422,
+    "work": 10547912
+  },
+  "query_joint": [
+    0.03548176177341174,
+    0.19739542379880448,
+    0.14946014810930966,
+    0.00014064793758388963,
+    0.6173172069922986,
+    0.00005217511629464968,
+    0.00015262493600499502,
+    1.133629197474034e-8
+  ],
+  "query_marginals": {
+    "102": [
+      0.8502465676808094,
+      0.14975343231919053
+    ],
+    "139": [
+      0.3824779816191098,
+      0.6175220183808903
+    ],
+    "59": [
+      0.802411741811025,
+      0.19758825818897502
+    ]
+  },
+  "query_vars": [
+    59,
+    102,
+    139
+  ],
+  "scalar": {
+    "complexity_file": "complexity-scalar.json",
+    "largest_intermediate": {
+      "id": 641,
+      "kind": "intermediate",
+      "label_names": [
+        "L",
+        "v38",
+        "v43",
+        "v53",
+        "v66",
+        "v67",
+        "v91",
+        "v102",
+        "v116",
+        "v139",
+        "v167",
+        "v174",
+        "v193",
+        "v246",
+        "v259",
+        "v291",
+        "v353"
+      ],
+      "labels": [
+        3,
+        38,
+        43,
+        53,
+        66,
+        67,
+        91,
+        102,
+        116,
+        139,
+        167,
+        174,
+        193,
+        246,
+        259,
+        291,
+        353
+      ],
+      "size": 131072,
+      "step": 218
+    },
+    "largest_tensor_size": 131072,
+    "log10_scale": -7.806746304582434,
+    "log10_total": -7.806746304582434,
+    "memory_estimate": {
+      "bytes_per_entry": 8,
+      "estimated_bytes": 4194304,
+      "estimated_mib": 4.0,
+      "largest_entries": 131072,
+      "limit_mib": 2048.0,
+      "passes": true,
+      "simultaneous_copies": 4
+    },
+    "order_file": "order-scalar.json",
+    "rescaled_steps": 422,
+    "runtime_seconds": 0.02798157,
+    "search": {
+      "betas": 300,
+      "decomposition": "tree",
+      "initializer": "greedy",
+      "niters": 50,
+      "ntrials": 10,
+      "omeco_trial_seed_base": 42,
+      "omeco_version": "0.2.6",
+      "rw_weight": 0.0,
+      "sc_weight": 0.0,
+      "score": "time_optimized",
+      "seed": 42,
+      "seed_note": "omeco 0.2.6 seeds trial t with 42+t; stored seed identifies this search configuration",
+      "strategy": "omeco_treesa",
+      "tc_weight": 1.0
+    },
+    "steps": 422,
+    "work": 10666098
+  },
+  "schema": "infer-week9-promedus-exact-v1",
+  "total_runtime_seconds": 6.471831889
+}

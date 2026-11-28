@@ -18,6 +18,24 @@ artifacts/*
 !artifacts/bp-ADX/run.json
 !artifacts/bp-ADX/verify.json
 
+# Promedus_14 benchmark artifacts are required and tracked.
+!artifacts/promedus-greedy/
+!artifacts/promedus-greedy/run.json
+!artifacts/promedus-greedy/order-scalar.json
+!artifacts/promedus-greedy/order-query.json
+!artifacts/promedus-greedy/complexity-scalar.json
+!artifacts/promedus-greedy/complexity-query.json
+!artifacts/promedus-treesa/
+!artifacts/promedus-treesa/run.json
+!artifacts/promedus-treesa/order-scalar.json
+!artifacts/promedus-treesa/order-query.json
+!artifacts/promedus-treesa/complexity-scalar.json
+!artifacts/promedus-treesa/complexity-query.json
+!artifacts/promedus-bp/
+!artifacts/promedus-bp/run.json
+!artifacts/promedus-exact-comparison.json
+!artifacts/promedus-verification.json
+
 # Part 3 requires the saved plans and verification JSONs under runs/.
 # Scratch console logs and Part 2 text logs stay out of Git.
 runs/*.txt

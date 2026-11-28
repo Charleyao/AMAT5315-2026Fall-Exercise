@@ -1,0 +1,77 @@
+{
+  "sha256_Promedus_14.uai": {
+    "expected": "f213b76a7f145a06f39daa9061408981dbd525e4ce2e5156edb83a7073d71349",
+    "actual": "f213b76a7f145a06f39daa9061408981dbd525e4ce2e5156edb83a7073d71349",
+    "pass": true
+  },
+  "sha256_Promedus_14.uai.evid": {
+    "expected": "e345a4ebecf02cdd9fdaf42e7456afa5f6ecafa989b6a3c15ef525abe736a403",
+    "actual": "e345a4ebecf02cdd9fdaf42e7456afa5f6ecafa989b6a3c15ef525abe736a403",
+    "pass": true
+  },
+  "sha256_Promedus_14.uai.PR": {
+    "expected": "d52ca345f79e79f0385f7bd91a3c2e3521eff165b3dcb7b29be1e56ca5f96dfc",
+    "actual": "d52ca345f79e79f0385f7bd91a3c2e3521eff165b3dcb7b29be1e56ca5f96dfc",
+    "pass": true
+  },
+  "sha256_Promedus_14.uai.MAR": {
+    "expected": "06e3145bb59fd0a22af235af43bc7c45bee71a764647e152314bdded4f0d256f",
+    "actual": "06e3145bb59fd0a22af235af43bc7c45bee71a764647e152314bdded4f0d256f",
+    "pass": true
+  },
+  "variables": 414,
+  "all_binary": true,
+  "factors": 414,
+  "factor_arity_counts": {
+    "3": 265,
+    "2": 8,
+    "1": 141
+  },
+  "factor_values": 2434,
+  "observations": [
+    [
+      41,
+      1
+    ],
+    [
+      47,
+      1
+    ],
+    [
+      26,
+      1
+    ],
+    [
+      29,
+      1
+    ],
+    [
+      28,
+      1
+    ],
+    [
+      14,
+      1
+    ],
+    [
+      123,
+      1
+    ],
+    [
+      4,
+      1
+    ],
+    [
+      147,
+      1
+    ]
+  ],
+  "observation_count": 9,
+  "published_log10_pr": -7.80675,
+  "mar_entries": 414,
+  "mar_all_binary": true,
+  "mar_max_sum_error": 5.00000000069889e-07,
+  "structural_pass": true,
+  "checksum_pass": true,
+  "passed": true
+}

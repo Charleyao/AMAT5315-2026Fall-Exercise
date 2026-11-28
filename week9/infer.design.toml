@@ -38,3 +38,40 @@ Normalize every message proposal. Compute the maximum absolute undamped message
 change at the same state as the recorded beliefs, including the returned state.
 """
 stdout = "BP sweep, undamped residual and cumulative update work"
+
+[args.promedus_exact]
+model = "path to Promedus_14.uai"
+evidence = "path to Promedus_14.uai.evid"
+pr = "path to Promedus_14.uai.PR"
+mar = "path to Promedus_14.uai.MAR"
+out = "root directory for Promedus exact artifacts"
+greedy-runs = "number of actual omeco GreedyMethod starts; best memory-feasible plan is saved"
+tree-seed = "stored seed for the time-optimized omeco TreeSA search"
+memory-limit-mib = "maximum estimated working set before a plan is rejected"
+
+[writes.promedus_exact]
+"<out>/promedus-greedy/run.json" = "Greedy exact log10 evidence, query marginals, costs and search settings"
+"<out>/promedus-greedy/order-scalar.json" = "saved scalar contraction plan"
+"<out>/promedus-greedy/order-query.json" = "saved query contraction plan"
+"<out>/promedus-greedy/complexity-scalar.json" = "independently recounted scalar plan cost"
+"<out>/promedus-greedy/complexity-query.json" = "independently recounted query plan cost"
+"<out>/promedus-treesa/run.json" = "TreeSA exact log10 evidence, query marginals, costs and search settings"
+"<out>/promedus-treesa/order-scalar.json" = "saved scalar contraction plan"
+"<out>/promedus-treesa/order-query.json" = "saved query contraction plan"
+"<out>/promedus-treesa/complexity-scalar.json" = "independently recounted scalar plan cost"
+"<out>/promedus-treesa/complexity-query.json" = "independently recounted query plan cost"
+"<out>/promedus-exact-comparison.json" = "Greedy/TreeSA and published PR/MAR validation"
+
+[args.promedus_bp]
+model = "path to Promedus_14.uai"
+evidence = "path to Promedus_14.uai.evid"
+pr = "path to Promedus_14.uai.PR"
+mar = "path to Promedus_14.uai.MAR"
+exact = "saved Greedy exact run.json used only for selected-query comparison"
+out = "directory for the Promedus BP trace"
+damping = "message damping fraction"
+tolerance = "maximum undamped residual"
+max-sweeps = "iteration limit; not a convergence claim"
+
+[writes.promedus_bp]
+"<out>/run.json" = "BP settings, residual/work trace, selected-query errors, final marginals and compact final messages"

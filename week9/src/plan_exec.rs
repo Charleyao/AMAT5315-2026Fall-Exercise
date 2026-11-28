@@ -8,7 +8,7 @@ use tenferro_tensor::Tensor;
 
 use crate::network::factors_with_evidence;
 use crate::plan::Plan;
-use crate::uai::Model;
+use crate::uai::{Model, einsum_label};
 
 /// Execute a saved scalar-query plan on a serial CPU tenferro engine.
 ///
@@ -129,8 +129,5 @@ pub fn execute_plan(
 }
 
 fn labels_to_string(labels: &[usize]) -> String {
-    labels
-        .iter()
-        .map(|&label| (b'a' + u8::try_from(label).unwrap_or(0)) as char)
-        .collect()
+    labels.iter().map(|&label| einsum_label(label)).collect()
 }

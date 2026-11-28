@@ -8,11 +8,13 @@ use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use omeco::{EinCode, GreedyMethod, NestedEinsum, optimize_code};
+use omeco::{
+    EinCode, GreedyMethod, NestedEinsum, ScoreFunction, TreeSA, optimize_code, optimize_treesa,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::uai::{Model, VARIABLE_NAMES, factors_with_evidence};
+use crate::uai::{Model, factors_with_evidence, variable_name};
 
 pub const PLAN_SCHEMA: &str = "infer-week9-part3-plan-v1";
 pub const COMPLEXITY_SCHEMA: &str = "infer-week9-part3-complexity-v1";
@@ -22,6 +24,7 @@ pub const COMPLEXITY_SCHEMA: &str = "infer-week9-part3-complexity-v1";
 pub enum OrderMethod {
     Random,
     Greedy,
+    TreeSa,
 }
 
 impl OrderMethod {
@@ -30,6 +33,7 @@ impl OrderMethod {
         match self {
             Self::Random => "random",
             Self::Greedy => "greedy",
+            Self::TreeSa => "treesa",
         }
     }
 }
@@ -189,6 +193,9 @@ pub struct Plan {
     pub result: Option<PlanResult>,
     #[serde(default)]
     pub analysis: Option<AnalysisMeta>,
+    /// Optional optimizer/search metadata (TreeSA settings, seeds, etc.).
+    #[serde(default)]
+    pub search: Option<Value>,
 }
 
 /// Build a scalar-query plan for one evidence case.
@@ -207,34 +214,68 @@ pub fn build_plan(
     method: OrderMethod,
     seed: Option<u64>,
 ) -> Result<Plan, String> {
+    build_plan_with_output(
+        model_path,
+        model,
+        case_label,
+        observations,
+        method,
+        seed,
+        &[],
+    )
+}
+
+/// Build a plan that leaves `output_vars` open (the scalar query uses an empty
+/// output list).
+///
+/// # Errors
+/// Returns an error for invalid seed/method combinations, invalid output
+/// variables, malformed factors, an omeco failure, or an inconsistent tree.
+#[allow(clippy::too_many_arguments)]
+pub fn build_plan_with_output(
+    model_path: impl Into<String>,
+    model: &Model,
+    case_label: impl Into<String>,
+    observations: &[(usize, usize)],
+    method: OrderMethod,
+    seed: Option<u64>,
+    output_vars: &[usize],
+) -> Result<Plan, String> {
     match (method, seed) {
         (OrderMethod::Random, None) => {
             return Err("random ordering requires --seed".to_string());
         }
+        (OrderMethod::TreeSa, None) => {
+            return Err("TreeSA ordering requires --seed".to_string());
+        }
         (OrderMethod::Greedy, Some(_)) => {
-            return Err("--seed is only valid with --order random".to_string());
+            return Err("--seed is only valid with --order random or treesa".to_string());
         }
         _ => {}
+    }
+    let mut seen_output = HashSet::new();
+    for &variable in output_vars {
+        model.check_variable(variable)?;
+        if !seen_output.insert(variable) {
+            return Err(format!("output variable {variable} appears more than once"));
+        }
     }
 
     let factors = factors_with_evidence(model, observations)?;
     let inputs = build_inputs(model, observations, &factors)?;
-    let output_labels = Vec::new();
+    let output_labels = output_vars.to_vec();
 
     let (steps, root) = match method {
         OrderMethod::Random => random_steps(&inputs, &model.dims, &output_labels, seed)?,
         OrderMethod::Greedy => greedy_steps(&inputs, &model.dims, &output_labels)?,
+        OrderMethod::TreeSa => treesa_steps(&inputs, &model.dims, &output_labels)?,
     };
 
     let complexity = recount(&inputs, &steps, root, &output_labels, &model.dims)?;
     let observation_models = observations
         .iter()
         .map(|&(variable, state)| Observation {
-            variable: VARIABLE_NAMES
-                .get(variable)
-                .copied()
-                .unwrap_or("?")
-                .to_string(),
+            variable: variable_name(variable),
             id: variable,
             state,
         })
@@ -247,7 +288,7 @@ pub fn build_plan(
         model_path: model_path.into(),
         evidence: case_label.into(),
         observations: observation_models,
-        variable_names: VARIABLE_NAMES.iter().map(|s| s.to_string()).collect(),
+        variable_names: (0..model.num_vars()).map(variable_name).collect(),
         output_labels: output_labels.clone(),
         output_label_names: label_names(&output_labels),
         inputs,
@@ -256,6 +297,7 @@ pub fn build_plan(
         complexity,
         result: None,
         analysis: None,
+        search: None,
     })
 }
 
@@ -424,10 +466,7 @@ fn build_inputs(
             let (variable, _) = observations
                 .get(observation_index)
                 .ok_or_else(|| format!("evidence factor {index} has no matching observation"))?;
-            format!(
-                "evidence_{}",
-                VARIABLE_NAMES.get(*variable).copied().unwrap_or("?")
-            )
+            format!("evidence_{}", variable_name(*variable))
         };
         let labels: Vec<usize> = factor.vars.iter().rev().copied().collect();
         inputs.push(InputTensor {
@@ -523,6 +562,29 @@ fn greedy_steps(
     // labels are not necessarily minimal (it keeps labels that occur on only
     // one side), so we retain the tree structure and recompute every output
     // label with the assignment's "needed downstream or in the output" rule.
+    let mut pairs = Vec::with_capacity(inputs.len().saturating_sub(1));
+    let mut next_id = inputs.len();
+    let root = collect_pairs(&nested, &mut pairs, &mut next_id)?;
+    let steps = steps_from_pairs(inputs, &pairs, dims, output)?;
+    Ok((steps, root))
+}
+
+fn treesa_steps(
+    inputs: &[InputTensor],
+    dims: &[usize],
+    output: &[usize],
+) -> Result<(Vec<Step>, usize), String> {
+    let code = EinCode::new(
+        inputs.iter().map(|input| input.labels.clone()).collect(),
+        output.to_vec(),
+    );
+    let sizes: HashMap<usize, usize> = dims.iter().copied().enumerate().collect();
+    let config = TreeSA {
+        score: ScoreFunction::time_optimized(),
+        ..TreeSA::default()
+    };
+    let nested = optimize_treesa(&code, &sizes, &config)
+        .ok_or_else(|| "omeco TreeSA failed to produce a contraction tree".to_string())?;
     let mut pairs = Vec::with_capacity(inputs.len().saturating_sub(1));
     let mut next_id = inputs.len();
     let root = collect_pairs(&nested, &mut pairs, &mut next_id)?;
@@ -856,16 +918,7 @@ fn label_product(labels: &[usize], dims: &[usize]) -> u64 {
 }
 
 fn label_names(labels: &[usize]) -> Vec<String> {
-    labels
-        .iter()
-        .map(|&label| {
-            VARIABLE_NAMES
-                .get(label)
-                .copied()
-                .unwrap_or("?")
-                .to_string()
-        })
-        .collect()
+    labels.iter().map(|&label| variable_name(label)).collect()
 }
 
 fn same_set(left: &[usize], right: &[usize]) -> bool {

@@ -1,0 +1,56 @@
+{
+  "data_validation_passed": true,
+  "exact": {
+    "greedy_vs_treesa_log10_abs_error": 1.7763568394002505e-15,
+    "greedy_vs_treesa_marginal_max_abs_error": 3.3306690738754696e-16,
+    "published_pr_abs_errors": {
+      "greedy": 3.69541756395364e-06,
+      "treesa": 3.695417565729997e-06
+    },
+    "published_mar_max_abs_errors": {
+      "greedy": 4.3231919064079527e-07,
+      "treesa": 4.3231919055752854e-07
+    },
+    "scalar_vs_query_log10_abs_errors": {
+      "greedy": 8.881784197001252e-16,
+      "treesa": 8.881784197001252e-16
+    },
+    "joint_checks": {
+      "greedy": {
+        "joint_sum_error": 2.220446049250313e-16,
+        "marginal_from_joint_max_abs_error": 0.0,
+        "memory_bytes_match": true,
+        "memory_passes": true
+      },
+      "treesa": {
+        "joint_sum_error": 0.0,
+        "marginal_from_joint_max_abs_error": 0.0,
+        "memory_bytes_match": true,
+        "memory_passes": true
+      }
+    },
+    "passed": true
+  },
+  "bp": {
+    "recomputed_residual": 2.5594115715676935e-10,
+    "reported_residual": 2.5594115715676935e-10,
+    "residual_abs_error": 0.0,
+    "converged_reported": false,
+    "converged_independent": false,
+    "all_final_marginal_max_abs_error": 0.0,
+    "query_error_recount_max_diff": 0.0,
+    "query_errors_recomputed": {
+      "59": 0.1975026402086992,
+      "102": 0.1495026717827267,
+      "139": 0.3823529174354593
+    },
+    "max_query_error": 0.3823529174354593,
+    "expected_accuracy_status": "not_converged_and_query_inaccurate",
+    "reported_accuracy_status": "not_converged_and_query_inaccurate",
+    "history_last_query_beliefs_error": 0.0,
+    "history_last_residual": 2.5594115715676935e-10,
+    "history_last_work": 17807790,
+    "passed": true
+  },
+  "passed": true
+}

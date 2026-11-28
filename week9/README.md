@@ -1,8 +1,8 @@
-# Week 9 — Parts 2–4: Exact Inference, Contraction Planning and Belief Propagation
+# Week 9 — Exact Inference, Contraction Planning, BP and Promedus_14
 
-Status: **Part 2 complete — every required check PASS. Part 3 complete — every
-required check PASS. Part 4 complete — every required check PASS.** Part 1 and
-Promedus_14 were not started. Parts 2 and 3 results are preserved and unchanged.
+Status: **Part 2 complete — PASS. Part 3 complete — PASS. Part 4 complete —
+PASS. Promedus_14 benchmark complete — PASS.** Part 1 was not started. Parts
+2–4 implementations and evidence are preserved.
 
 This exercise parses the ASIA network from `asia.uai`, builds its factors as
 tenferro tensors, contracts them on the CPU with `tenferro-einsum`, and checks
@@ -241,6 +241,14 @@ scratch console/text logs remain ignored.
 | `scripts/run_part3.sh` | Part 3 reproduction sequence |
 | `src/bp.rs` | Sum-product loopy BP, messages, residuals, convergence/accuracy status |
 | `src/bp_report.rs` | BP run.json and console report |
+| `src/large.rs` | Scaled large-plan execution, memory estimation and log10 bookkeeping |
+| `src/promedus.rs` | Promedus data validation, exact/BP benchmark orchestration and artifacts |
+| `src/bin/promedus.rs` | Promedus exact/BP command-line driver |
+| `tests/promedus.rs` | Data, scaled-execution and saved-artifact tests |
+| `scripts/validate_promedus_data.py` | Checksum/format/dimension/observation validation |
+| `scripts/verify_promedus.py` | Independent exact PR/MAR and BP residual/belief verification |
+| `scripts/plot_promedus.py` | `promedus_orders.png`, `promedus_bp.png`, `promedus_marginals.png` |
+| `scripts/run_promedus.sh` | Full Promedus benchmark reproduction with thread/job limits |
 | `tests/part4.rs` | Nonuniform-tree, observation, residual/bookkeeping and zero-sum tests |
 | `scripts/verify_bp.py` | Independent Python recomputation of BP residual/beliefs |
 | `scripts/plot_bp.py` | `evidence/bp.png` |
@@ -625,7 +633,255 @@ cargo +1.96.0 test --release   # 18 tests: 6 Part 2 + 7 Part 3 + 5 Part 4
 - Update work is a scalar-multiplication count, not wall-clock work; runtime
   includes only the BP loop.
 
+# Promedus_14: Large-Scale Exact and Approximate Inference
+
+## Data and validation
+
+Source:
+
+```text
+https://raw.githubusercontent.com/mroavi/uai-2014-inference-competition/22005844423f5bca62798548df808cc418fc0d7d/uai2014/
+```
+
+Files are stored under `promedus/` and validated by
+`scripts/validate_promedus_data.py`.
+
+| File | SHA-256 |
+|---|---|
+| `Promedus_14.uai` | `f213b76a7f145a06f39daa9061408981dbd525e4ce2e5156edb83a7073d71349` |
+| `Promedus_14.uai.evid` | `e345a4ebecf02cdd9fdaf42e7456afa5f6ecafa989b6a3c15ef525abe736a403` |
+| `Promedus_14.uai.PR` | `d52ca345f79e79f0385f7bd91a3c2e3521eff165b3dcb7b29be1e56ca5f96dfc` |
+| `Promedus_14.uai.MAR` | `06e3145bb59fd0a22af235af43bc7c45bee71a764647e152314bdded4f0d256f` |
+
+Validated structure:
+
+- **414** binary variables;
+- **414** factors: 141 unary, 8 binary, 265 ternary;
+- **2,434** factor values;
+- **9** observations: variables 41, 47, 26, 29, 28, 14, 123, 4 and 147, all observed in state 1;
+- 414 MAR entries, each binary;
+- published PR value **−7.80675**.
+
+The validation artifact is `promedus/validation.json`.
+
+## Implementation
+
+| Path | Role |
+|---|---|
+| `src/large.rs` | Large-plan execution, per-step rescaling, accumulated log10 scale, memory estimate |
+| `src/promedus.rs` | Data loading, exact Greedy/TreeSA benchmark, BP benchmark and artifact writers |
+| `src/bin/promedus.rs` | `promedus exact` / `promedus bp` CLI |
+| `tests/promedus.rs` | Data, scaled-execution and saved-artifact regression tests |
+| `scripts/validate_promedus_data.py` | Checksum, dimension, observation and MAR/PR validation |
+| `scripts/verify_promedus.py` | Independent PR/MAR and BP residual/belief verification |
+| `scripts/plot_promedus.py` | The three Promedus evidence figures |
+
+Planning and execution:
+
+- actual `omeco 0.2.6` `GreedyMethod`, run as **12 independent starts**; the saved
+  plan is the minimum-work plan that passes the memory limit;
+- actual `omeco` TreeSA with `ScoreFunction::time_optimized()`, seed metadata
+  `42`, 10 trials, 50 iterations per temperature, 300 beta values, greedy
+  initialization and tree decomposition;
+- omeco's TreeSA internally seeds trial `t` with `42 + t`; the stored seed
+  identifies the search configuration, not a directly injected RNG seed;
+- tenferro CPU `f64` contractions for every pairwise step;
+- every intermediate tensor is divided by its maximum absolute entry, with the
+  log10 scale accumulated;
+- memory is estimated before execution as
+  `largest_entries × 8 bytes × 4 copies`; plans above the `2048 MiB` limit are
+  rejected before any contraction;
+- no exhaustive enumeration of the 414-variable model is attempted.
+
+## Exact inference results
+
+| Method | log10 Z | Published PR abs error | Scalar work | Query work | Largest tensor | Planning | Execution | Total |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Greedy (best of 12) | **−7.806746304582436** | **3.695418e-6** | 161,563,963 | 302,086,618 | 1,048,576 | 0.6095 s | 0.1252 s | 0.7346 s |
+| TreeSA | **−7.806746304582434** | **3.695418e-6** | 10,666,098 | 10,547,912 | 131,072 | 6.4175 s | 0.0543 s | 6.4718 s |
+
+Memory estimates: Greedy **32 MiB**, TreeSA **4 MiB**, both below the
+**2048 MiB** limit.
+
+Query marginals, state order `[P(state=0 yes), P(state=1 no)]`:
+
+| Variable | Greedy exact | TreeSA exact | Published MAR |
+|---|---|---|---|
+| 59 | `[0.8024117418110254, 0.1975882581889748]` | `[0.8024117418110250, 0.1975882581889750]` | `[0.802412, 0.197588]` |
+| 102 | `[0.8502465676808095, 0.14975343231919064]` | `[0.8502465676808094, 0.14975343231919053]` | `[0.850247, 0.149753]` |
+| 139 | `[0.3824779816191097, 0.6175220183808905]` | `[0.3824779816191098, 0.6175220183808903]` | `[0.382478, 0.617522]` |
+
+Validation:
+
+- Greedy vs TreeSA log10 absolute error: **1.776e-15** (limit `1e-10`);
+- Greedy vs TreeSA maximum marginal absolute error: **3.331e-16** (limit `1e-10`);
+- published PR maximum absolute error: **3.695e-6** (limit `1e-4`);
+- published MAR maximum absolute error: **4.323e-7** (limit `1e-5`);
+- scalar-plan and query-plan log10 estimates agree within **8.882e-16**.
+
+## Belief propagation results
+
+BP uses the existing synchronous sum-product engine with uniform initialization,
+damping `0.5`, tolerance `1e-10` and max sweeps `1000`. It computes all 414 node
+beliefs; exact inference queries only variables 59, 102 and 139.
+
+| Quantity | Result |
+|---|---|
+| Converged | **false** |
+| Convergence status | `max_sweeps_reached` |
+| Message updates | **1000** |
+| Recorded states | 1001 |
+| Final undamped residual | **2.5594115715676935e-10** |
+| Cumulative update work | **17,807,790** |
+| Runtime | **3.9305 s** |
+| Accuracy status | `not_converged_and_query_inaccurate` |
+| Maximum selected-query error | **0.3823529174354593** |
+
+Selected-query comparison:
+
+| Variable | BP \(P(\text{yes})\) | Exact \(P(\text{yes})\) | Abs error |
+|---|---:|---:|---:|
+| 59 | 0.9999143820197244 | 0.8024117418110254 | **0.1975026402086992** |
+| 102 | 0.999749239463536 | 0.8502465676808095 | **0.1495026717827267** |
+| 139 | 0.0001250641836503785 | 0.3824779816191097 | **0.3823529174354593** |
+
+These are genuine loopy-BP failures on this benchmark and are preserved, not
+corrected using the exact answer.
+
+The Promedus BP trace stores residual/work plus selected-query beliefs at every
+sweep, all 414 final marginals, and compact final messages. Full all-node beliefs
+for every sweep are computed in memory but are not serialized, to keep the
+artifact manageable; this is documented as a trace-format limitation.
+
+## Independent verification
+
+`scripts/verify_promedus.py` independently:
+
+- re-reads the UAI, evidence, PR and MAR files;
+- verifies data-validation status;
+- recomputes exact log10 and marginal errors;
+- verifies the query joint and the scalar/query log10 consistency;
+- rebuilds the factor graph and recomputes BP `F(m)`, the residual and all final
+  beliefs from the saved compact messages;
+- recomputes selected-query errors against exact Greedy.
+
+Results:
+
+| Check | Result |
+|---|---|
+| Data checksums/structure | **PASS** |
+| Greedy vs TreeSA log10 | **1.776e-15** |
+| Greedy vs TreeSA marginal | **3.331e-16** |
+| Published PR error | **3.695e-6** |
+| Published MAR error | **4.323e-7** |
+| BP residual absolute recount difference | **0.0** |
+| BP final-marginal absolute recount difference | **0.0** |
+| BP selected-query error recount difference | **0.0** |
+| BP convergence status match | **true** |
+| BP accuracy status match | **true** |
+| Overall | **PASS** |
+
+Artifacts:
+
+- `artifacts/promedus-verification.json`
+- `artifacts/promedus-exact-comparison.json`
+
+## Evidence figures
+
+- `evidence/promedus_orders.png` — Greedy vs TreeSA work, largest tensors,
+  per-step cost and cumulative work;
+- `evidence/promedus_bp.png` — undamped residual, selected-query error versus
+  sweep, final BP vs exact query probabilities, and actual statuses;
+- `evidence/promedus_marginals.png` — published all-node MAR with query nodes
+  highlighted, selected-query comparison, and exact/BP error magnitudes.
+
+## Promedus files
+
+```text
+promedus/Promedus_14.uai
+promedus/Promedus_14.uai.evid
+promedus/Promedus_14.uai.PR
+promedus/Promedus_14.uai.MAR
+promedus/validation.json
+
+artifacts/promedus-greedy/run.json
+artifacts/promedus-greedy/order-scalar.json
+artifacts/promedus-greedy/order-query.json
+artifacts/promedus-greedy/complexity-scalar.json
+artifacts/promedus-greedy/complexity-query.json
+artifacts/promedus-treesa/run.json
+artifacts/promedus-treesa/order-scalar.json
+artifacts/promedus-treesa/order-query.json
+artifacts/promedus-treesa/complexity-scalar.json
+artifacts/promedus-treesa/complexity-query.json
+artifacts/promedus-bp/run.json
+artifacts/promedus-exact-comparison.json
+artifacts/promedus-verification.json
+
+evidence/promedus_orders.png
+evidence/promedus_bp.png
+evidence/promedus_marginals.png
+```
+
+## Reproduce Promedus_14
+
+Compilation and computation are deliberately limited to one build job and two
+threads:
+
+```sh
+cd week9
+export CARGO_BUILD_JOBS=1
+export RAYON_NUM_THREADS=2
+export OMP_NUM_THREADS=2
+export OPENBLAS_NUM_THREADS=2
+export MKL_NUM_THREADS=2
+
+cargo +1.96.0 install --locked --path . --jobs 1
+
+promedus exact \
+  --model promedus/Promedus_14.uai \
+  --evidence promedus/Promedus_14.uai.evid \
+  --pr promedus/Promedus_14.uai.PR \
+  --mar promedus/Promedus_14.uai.MAR \
+  --out artifacts --greedy-runs 12 --tree-seed 42 --memory-limit-mib 2048
+
+promedus bp \
+  --model promedus/Promedus_14.uai \
+  --evidence promedus/Promedus_14.uai.evid \
+  --pr promedus/Promedus_14.uai.PR \
+  --mar promedus/Promedus_14.uai.MAR \
+  --exact artifacts/promedus-greedy/run.json \
+  --out artifacts/promedus-bp \
+  --damping 0.5 --tolerance 1e-10 --max-sweeps 1000
+
+uv sync
+uv run python scripts/validate_promedus_data.py
+uv run python scripts/verify_promedus.py
+uv run python scripts/plot_promedus.py
+cargo +1.96.0 test --release --jobs 1
+```
+
+`scripts/run_promedus.sh` runs the same sequence sequentially.
+
+## Limitations
+
+- Greedy tie-breaking is nondeterministic; 12 actual omeco GreedyMethod starts
+  are compared and the best memory-feasible plan is saved. A fresh reproduction
+  can therefore select a different Greedy plan and different work.
+- omeco TreeSA does not expose a caller RNG seed. Its internal trial seeds are
+  `42 + trial`; the stored `42` identifies this configuration.
+- BP does not converge within 1000 sweeps on Promedus_14 and its selected-query
+  marginals are substantially wrong. This is reported honestly.
+- Exact inference returns only the three requested query marginals; BP returns
+  all 414 beliefs. The comparison is therefore asymmetric by design.
+- The BP trace stores selected-query beliefs per sweep and all final beliefs,
+  not every all-node belief at every sweep.
+- Memory estimates use four simultaneous copies and are conservative; the
+  largest measured plan is 1,048,576 entries (32 MiB estimated).
+- No exhaustive enumeration is used for Promedus_14.
+
 ## Reproduce everything
+
 
 
 ```sh
@@ -633,9 +889,11 @@ cd week9
 bash scripts/run_all.sh       # Part 2: infer runs, NumPy check, Part 2 figures, tests
 bash scripts/run_part3.sh     # Part 3: order/analyze/replay, orders.png, tests
 bash scripts/run_part4.sh     # Part 4: BP runs, verification, bp.png, tests
+bash scripts/run_promedus.sh  # Promedus_14 exact/BP runs, verification, figures, tests
 ```
 
-Or follow the individual commands in the **Commands**, **Required experiments**
-and **Reproduce Part 4** sections. The full Rust test suite
-currently has **18 passing tests** (6 Part 2 + 7 Part 3 + 5 Part 4), the NumPy
-validation prints `result: PASS`, and the BP verifier prints `overall: PASS`.
+Or follow the individual commands in the **Commands**, **Required experiments**,
+**Reproduce Part 4** and **Reproduce Promedus_14** sections. The full Rust test
+suite currently has **21 passing tests** (6 Part 2 + 7 Part 3 + 5 Part 4 + 3
+Promedus), the NumPy validation prints `result: PASS`, the BP verifier prints
+`overall: PASS`, and the Promedus verifier prints `overall: PASS`.

@@ -54,7 +54,7 @@ fn bp_on_nonuniform_tree_matches_independent_enumeration() {
             );
         }
     }
-    assert!(result.max_abs_marginal_error < 1e-10);
+    assert!(result.max_abs_marginal_error.unwrap() < 1e-10);
 }
 
 #[test]

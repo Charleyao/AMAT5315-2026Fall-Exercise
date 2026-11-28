@@ -12,6 +12,31 @@ use std::path::Path;
 /// Variable IDs in `asia.uai`: 0–7 are A,T,S,L,B,E,X,D.
 pub const VARIABLE_NAMES: [&str; 8] = ["A", "T", "S", "L", "B", "E", "X", "D"];
 
+/// Human-readable name for any variable ID.  ASIA keeps its letter names;
+/// larger benchmarks use `v<id>`.
+#[must_use]
+pub fn variable_name(variable: usize) -> String {
+    VARIABLE_NAMES
+        .get(variable)
+        .map(|name| (*name).to_string())
+        .unwrap_or_else(|| format!("v{variable}"))
+}
+
+/// Unique einsum label for a variable ID.
+///
+/// The first 62 IDs use `a-z`, `A-Z`, `0-9`; larger benchmark IDs use CJK
+/// alphanumeric code points.  tenferro's flat einsum parser accepts any
+/// non-reserved Unicode character as a label.
+#[must_use]
+pub fn einsum_label(variable: usize) -> char {
+    const ASCII: &[u8] = b"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+    if variable < ASCII.len() {
+        ASCII[variable] as char
+    } else {
+        char::from_u32(0x4E00 + u32::try_from(variable - ASCII.len()).unwrap_or(0)).unwrap_or('?')
+    }
+}
+
 /// A single factor (potential) from the UAI file.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Factor {

@@ -10,6 +10,7 @@ use serde::Serialize;
 
 use crate::instance::Instance;
 use crate::model;
+use crate::neural::NeuralModel;
 use crate::run::{HighsOptions, Row, SCHEMA};
 
 /// Version-independent mode name written into `run.json`.
@@ -20,6 +21,7 @@ pub const MODE_BNB: &str = "bnb";
 pub enum Policy {
     MostFrac,
     Strong,
+    Neural,
 }
 
 impl Policy {
@@ -27,7 +29,8 @@ impl Policy {
         match value {
             "most-frac" => Ok(Self::MostFrac),
             "strong" => Ok(Self::Strong),
-            "neural" | "root-neural" => {
+            "neural" => bail!("policy \"neural\" is only available through --mode eval"),
+            "root-neural" => {
                 bail!("policy {value:?} is declared in the design but not implemented yet")
             }
             other => bail!("unknown --policy {other:?}; supported policies: most-frac, strong"),
@@ -38,6 +41,7 @@ impl Policy {
         match self {
             Self::MostFrac => "most-frac",
             Self::Strong => "strong",
+            Self::Neural => "neural",
         }
     }
 }
@@ -64,8 +68,12 @@ pub fn split_for(instance_id: u64) -> &'static str {
     }
 }
 
+/// Number of candidate features and hidden units of the shared MLP.
+pub const N_FEATURES: usize = 12;
+pub const HIDDEN: usize = 48;
+
 /// Names of the 12 candidate features, in the design's order.
-pub const FEATURE_NAMES: [&str; 12] = [
+pub const FEATURE_NAMES: [&str; N_FEATURES] = [
     "x_val",
     "frac_dist",
     "field_h",
@@ -114,6 +122,35 @@ pub struct CandidateFeatures {
     pub mean_bond_gap: f64,
     pub mean_nbr_frac: f64,
     pub gap_ratio: f64,
+}
+
+/// The features as an array, in the exact order of `FEATURE_NAMES`.
+pub fn feature_array(features: &CandidateFeatures) -> [f64; N_FEATURES] {
+    [
+        features.x_val,
+        features.frac_dist,
+        features.field_h,
+        features.abs_field_h,
+        features.deg_norm,
+        features.bond_bias,
+        features.eff_field,
+        features.abs_eff_field,
+        features.mean_bond_dual,
+        features.mean_bond_gap,
+        features.mean_nbr_frac,
+        features.gap_ratio,
+    ]
+}
+
+/// One branching decision recorded for the eval report.
+#[derive(Debug, Clone, Serialize)]
+pub struct SplitRecord {
+    pub node: usize,
+    pub depth: usize,
+    pub spin: usize,
+    pub lp_value: f64,
+    pub first_child: f64,
+    pub second_child: f64,
 }
 
 /// Probe result of one candidate spin: both child gains and how many of the
@@ -322,6 +359,30 @@ fn strong_branch(
     Ok((best_spin, probes))
 }
 
+/// Neural branching: score every free spin with the shared MLP and split on
+/// the highest score (ties keep the lowest index).  No trial LPs.
+fn neural_branch(
+    model: &NeuralModel,
+    instance: &Instance,
+    ctx: &FeatureContext,
+    lp: &model::SolveResult,
+    free: &[usize],
+    incumbent: Option<f64>,
+    node_bound: f64,
+) -> usize {
+    let mut best_spin = free[0];
+    let mut best_score = f64::NEG_INFINITY;
+    for &i in free {
+        let features = candidate_features(instance, ctx, lp, i, incumbent, node_bound);
+        let score = model.score(&features);
+        if score > best_score {
+            best_spin = i;
+            best_score = score;
+        }
+    }
+    best_spin
+}
+
 /// Compute the design's 12 features for candidate `spin` at the current node.
 pub fn candidate_features(
     instance: &Instance,
@@ -406,22 +467,36 @@ pub fn search_with_labels(
     instance: &Instance,
     policy: Policy,
 ) -> Result<(SearchOutcome, Vec<LabelNode>)> {
-    search_impl(instance, policy, true)
+    search_impl(instance, policy, true, None, 0).map(|(outcome, labels, _)| (outcome, labels))
 }
 
 /// Depth-first Branch-and-Bound (the validated path, no label recording).
 pub fn search(instance: &Instance, policy: Policy) -> Result<SearchOutcome> {
-    search_impl(instance, policy, false).map(|(outcome, _)| outcome)
+    search_impl(instance, policy, false, None, 0).map(|(outcome, _, _)| outcome)
+}
+
+/// Search with a neural model and the first `splits` branching decisions.
+pub fn search_traced(
+    instance: &Instance,
+    policy: Policy,
+    model: Option<&NeuralModel>,
+    splits: usize,
+) -> Result<(SearchOutcome, Vec<SplitRecord>)> {
+    let (outcome, _, splits) = search_impl(instance, policy, false, model, splits)?;
+    Ok((outcome, splits))
 }
 
 fn search_impl(
     instance: &Instance,
     policy: Policy,
     export: bool,
-) -> Result<(SearchOutcome, Vec<LabelNode>)> {
+    model: Option<&NeuralModel>,
+    record_splits: usize,
+) -> Result<(SearchOutcome, Vec<LabelNode>, Vec<SplitRecord>)> {
     let n = instance.n;
-    let feature_ctx = export.then(|| FeatureContext::new(instance));
+    let feature_ctx = (export || policy == Policy::Neural).then(|| FeatureContext::new(instance));
     let mut labels: Vec<LabelNode> = Vec::new();
+    let mut splits: Vec<SplitRecord> = Vec::new();
     let mut stack: Vec<(Vec<(f64, f64)>, usize)> = vec![(vec![(0.0, 1.0); n], 0)];
     let mut incumbent: Option<f64> = None;
     let mut best_spins: Vec<f64> = Vec::new();
@@ -462,6 +537,16 @@ fn search_impl(
             Policy::Strong => {
                 strong_branch(instance, &free, &bounds, bound, incumbent, &mut lp_solves)?
             }
+            Policy::Neural => {
+                let model = model.expect("neural policy needs a loaded model");
+                let ctx = feature_ctx
+                    .as_ref()
+                    .expect("feature context is built for neural branching");
+                (
+                    neural_branch(model, instance, ctx, &lp, &free, incumbent, bound),
+                    Vec::new(),
+                )
+            }
         };
 
         // Label export reuses the probes above: no extra LP solves and no
@@ -500,6 +585,16 @@ fn search_impl(
         let value = lp.x[branch_spin];
         let one_first = (1.0 - value) <= value;
         let order = if one_first { [1.0, 0.0] } else { [0.0, 1.0] };
+        if splits.len() < record_splits {
+            splits.push(SplitRecord {
+                node: nodes - 1,
+                depth,
+                spin: branch_spin,
+                lp_value: value,
+                first_child: order[0],
+                second_child: order[1],
+            });
+        }
         for child_value in order.into_iter().rev() {
             let mut child = bounds.clone();
             child[branch_spin] = (child_value, child_value);
@@ -516,6 +611,7 @@ fn search_impl(
             lp_solves,
         },
         labels,
+        splits,
     ))
 }
 

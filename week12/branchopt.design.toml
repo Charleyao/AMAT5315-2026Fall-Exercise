@@ -102,3 +102,15 @@ bond count, d_max = max_v deg(v), and d_dual = max(1e-9, max_r |dual_r|)):
 
 [writes.labels]
 "<out>/dataset.json" = "the recorded training and validation nodes, in full precision"
+
+[args.eval]
+model = "network weights written by train_branch.py; default absent"
+
+[benchmark.eval]
+policies = """
+Compare Rust probabilities with all six JAX probes. Run most-frac, strong
+and neural. Neural scores each fractional spin with the trained MLP using
+the saved training statistics. Split on the highest score.
+For each policy save energy error against HiGHS, nodes, LP solves and wall
+time. Where neural saves the most nodes over most-frac, record their first two splits.
+"""

@@ -11,7 +11,10 @@ use std::path::PathBuf;
 use anyhow::{anyhow, bail, Result};
 use clap::Parser;
 
-use branchopt::{format_table, run_bnb, run_gap, BnbParams, GapParams, Policy, MODE_BNB, MODE_GAP};
+use branchopt::{
+    format_table, run_bnb, run_eval, run_gap, BnbParams, EvalParams, GapParams, Policy, MODE_BNB,
+    MODE_EVAL, MODE_GAP,
+};
 
 /// Spin-glass integer programs and branching rules.
 #[derive(Debug, Parser)]
@@ -28,6 +31,10 @@ struct Cli {
     /// Record Strong Branching training data in <out>/dataset.json (bnb only).
     #[arg(long)]
     export_labels: bool,
+
+    /// Network weights from train_branch.py (eval only).
+    #[arg(long, value_name = "FILE")]
+    model: Option<PathBuf>,
 
     /// Number of spins n of each random instance.
     #[arg(long, value_name = "N")]
@@ -61,6 +68,9 @@ fn main() -> Result<()> {
             if cli.export_labels {
                 bail!("--export-labels is only valid with --mode bnb --policy strong");
             }
+            if cli.model.is_some() {
+                bail!("--model is only valid with --mode eval");
+            }
             let params = GapParams {
                 spins: cli.spins,
                 edges: cli.edges,
@@ -69,6 +79,9 @@ fn main() -> Result<()> {
             run_gap(params, cli.seed, &cli.out)?
         }
         MODE_BNB => {
+            if cli.model.is_some() {
+                bail!("--model is only valid with --mode eval");
+            }
             let raw = cli
                 .policy
                 .as_deref()
@@ -81,9 +94,27 @@ fn main() -> Result<()> {
             };
             run_bnb(params, cli.seed, policy, &cli.out, cli.export_labels)?
         }
-        other => bail!(
-            "unknown --mode {other:?}; supported modes: {MODE_GAP}, {MODE_BNB} (eval is not implemented yet)"
-        ),
+        MODE_EVAL => {
+            if cli.policy.is_some() {
+                bail!("--policy is not valid with --mode eval (all three policies are run)");
+            }
+            if cli.export_labels {
+                bail!("--export-labels is not valid with --mode eval");
+            }
+            let model = cli
+                .model
+                .as_deref()
+                .ok_or_else(|| anyhow!("--mode eval requires --model <model.json>"))?;
+            let params = EvalParams {
+                spins: cli.spins,
+                edges: cli.edges,
+                count: cli.count,
+            };
+            run_eval(params, cli.seed, model, &cli.out)?
+        }
+        other => {
+            bail!("unknown --mode {other:?}; supported modes: {MODE_GAP}, {MODE_BNB}, {MODE_EVAL}")
+        }
     };
 
     print!("{}", format_table(&rows));

@@ -132,7 +132,10 @@ fn cli_bnb_rejects_neural_policy() {
     ]);
     assert!(!output.status.success());
     let stderr = String::from_utf8(output.stderr).unwrap();
-    assert!(stderr.contains("not implemented"), "stderr: {stderr}");
+    assert!(
+        stderr.contains("only available through --mode eval"),
+        "stderr: {stderr}"
+    );
 }
 
 #[test]
@@ -140,7 +143,7 @@ fn cli_rejects_unknown_mode() {
     let dir = tempfile::tempdir().unwrap();
     let output = run(&[
         "--mode",
-        "eval",
+        "bogus",
         "--spins",
         "6",
         "--edges",
@@ -154,7 +157,7 @@ fn cli_rejects_unknown_mode() {
     ]);
     assert!(!output.status.success());
     let stderr = String::from_utf8(output.stderr).unwrap();
-    assert!(stderr.contains("not implemented"), "stderr: {stderr}");
+    assert!(stderr.contains("unknown --mode"), "stderr: {stderr}");
 }
 
 #[test]
@@ -224,4 +227,73 @@ fn cli_export_labels_requires_bnb_strong() {
     assert!(String::from_utf8(output.stderr)
         .unwrap()
         .contains("requires --policy strong"),);
+}
+
+#[test]
+fn cli_eval_requires_model() {
+    let dir = tempfile::tempdir().unwrap();
+    let output = run(&[
+        "--mode",
+        "eval",
+        "--spins",
+        "6",
+        "--edges",
+        "8",
+        "--count",
+        "1",
+        "--seed",
+        "1",
+        "--out",
+        dir.path().to_str().unwrap(),
+    ]);
+    assert!(!output.status.success());
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    assert!(stderr.contains("requires --model"), "stderr: {stderr}");
+}
+
+#[test]
+fn cli_eval_end_to_end_when_model_exists() {
+    // The trained model lives in the ignored artifacts/ directory; skip when
+    // this checkout has not produced it yet.
+    let dataset_model = std::path::Path::new("artifacts/model.json");
+    if !dataset_model.exists() {
+        return;
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let out = dir.path().join("eval");
+    let output = run(&[
+        "--mode",
+        "eval",
+        "--model",
+        dataset_model.to_str().unwrap(),
+        "--spins",
+        "12",
+        "--edges",
+        "20",
+        "--count",
+        "2",
+        "--seed",
+        "2026",
+        "--out",
+        out.to_str().unwrap(),
+    ]);
+    assert!(
+        output.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    assert_eq!(
+        stdout.lines().next().unwrap(),
+        "mode\tmetric\tvalue\truntime_ms"
+    );
+    for line in stdout.lines().skip(1) {
+        assert_eq!(line.split('\t').count(), 4, "row: {line}");
+        assert!(line.starts_with("eval\t"), "row: {line}");
+    }
+    let run: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(out.join("run.json")).unwrap()).unwrap();
+    assert_eq!(run["mode"], "eval");
+    assert_eq!(run["parity"]["passed"], true);
+    assert_eq!(run["policies"].as_array().unwrap().len(), 3);
 }

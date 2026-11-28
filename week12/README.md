@@ -189,6 +189,47 @@ pure-numpy forward pass reproduces the saved validation CE and every probe
 uv run --with jax==0.12.1 --with pytest python -m pytest -q test_train_branch.py
 ```
 
+## Neural evaluation (`--mode eval`)
+
+```sh
+branchopt --mode eval --model artifacts/model.json --spins 22 --edges 52 \
+    --count 48 --seed 2026 --out artifacts/eval
+```
+
+`eval` loads the weights and training statistics from `model.json`, checks
+the Rust f64 forward pass against all six saved JAX probes (and aborts if the
+parity tolerance of 1e-8 is not met), then runs all three policies on the same
+instances with the normal exact pruning rules.  The neural policy only chooses
+the branching spin; it performs **no** strong-branching trial LPs, so
+`lp_solves == nodes`.
+
+Results on the 48 Part 2 instances (release build):
+
+| policy | mean nodes | mean LP solves | mean wall time | max abs error | total time |
+|---|---:|---:|---:|---:|---:|
+| most-frac | 50.875 | 50.875 | 92.0 ms | 0.0 | 4.42 s |
+| strong | 16.000 | 287.417 | 514.2 ms | 0.0 | 24.68 s |
+| neural | 16.250 | **16.250** | **29.3 ms** | 0.0 | 1.41 s |
+
+Parity: max logit difference 3.6e-15 and max probability difference 3.3e-16
+over the six JAX probes.  Every policy returns the exact HiGHS ground state on
+all 48 instances; most-frac and strong reproduce the validated Part 2 runs
+exactly.  Neural comes within 0.25 nodes of strong branching while using
+~17.7x fewer LP solves and ~17.5x less wall time, and saves ~3.1x the nodes of
+most-frac.
+
+The largest neural saving over most-frac is on instance 35 (251 -> 33 nodes,
+218 saved).  The first two splits, visited `x = 1` then `x = 0` in both cases
+(LP value 0.5):
+
+| split | most-frac spin | neural spin |
+|---|---:|---:|
+| 0 | 0 | 16 |
+| 1 | 1 | 21 |
+
+These records, plus per-instance nodes/LP solves/errors/times for all three
+policies, are stored in `artifacts/eval/run.json` (ignored).
+
 ## Figure
 
 ```sh
@@ -246,7 +287,10 @@ src/main.rs             CLI
 tests/gap.rs            Part 1 unit/integration tests
 tests/bnb.rs            B&B, policy and trace tests
 tests/labels.rs         feature formulas, splits and export invariance
+tests/eval.rs           neural forward, parity, and eval-mode tests
 tests/cli.rs            binary contract tests
+src/neural.rs           trained 12-48-1 MLP and JAX parity checks
+src/eval.rs             three-policy evaluation and neural-vs-most splits
 plot_gap.py             two-panel figure from artifacts/gap/run.json
 ```
 

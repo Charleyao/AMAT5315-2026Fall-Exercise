@@ -183,6 +183,30 @@ stores far fewer entries) and counts 92 boards; greedy gives `sc = 64`.
 `python3 verify_nqueens.py <out>/run.json` independently checks the plan tree,
 brute-forces the board count, and validates every sampled board.
 
+### N-queens figure and run verification
+
+```sh
+python verify_nqueens_runs.py   # writes nqueens_evidence.json
+python plot_nqueens.py artifacts/nqueens.png
+```
+
+`verify_nqueens_runs.py` reads the saved `runs/nq_count_4` ... `runs/nq_count_10`
+runs and checks every count against an independent brute force. It also
+validates every board in the N=6 and N=8 sample runs, performs a chi-square
+uniformity check on the N=6 frequencies, and counts the distinct N=8 boards.
+Results for seed 2026 with `--order treesa`:
+
+| Quantity | Result |
+|---|---|
+| Exact counts N=4..10 | 2, 10, 4, 40, 92, 352, 724 |
+| N=6 sample (4000 draws) | 4/4 boards, frequencies 0.2385-0.2555, chi² = 2.888 (3 dof, 5% critical 7.815) |
+| N=8 sample (1000 draws) | 92/92 distinct boards, all valid |
+
+`plot_nqueens.py` draws the exact counts on a log scale and the N=6 sample
+frequencies against the uniform expectation 0.25; the N=8 distinct-board
+result is annotated in panel (a). The committed evidence is
+[`nqueens_evidence.json`](nqueens_evidence.json).
+
 ## Outputs
 
 Every mode prints one tab-separated table with the design header:

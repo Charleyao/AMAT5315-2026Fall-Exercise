@@ -612,8 +612,9 @@ fn main() {
         .iter()
         .map(|d| d.discarded_weight)
         .fold(0.0f64, f64::max);
+    let max_retained_bond_dim = diag.iter().map(|d| d.rank_after).max().unwrap_or(0);
     println!(
-        "thermo: L={} K={} chi={} logZ={:.15} g={:.15} time={:.6}s max_discarded_weight={:.3e}",
-        l, args.k, args.chi, logz, g, elapsed, max_discarded
+        "thermo: L={} K={} chi={} logZ={:.15} g={:.15} time={:.6}s max_bond_dim={} max_discarded_weight={:.3e}",
+        l, args.k, args.chi, logz, g, elapsed, max_retained_bond_dim, max_discarded
     );
 }

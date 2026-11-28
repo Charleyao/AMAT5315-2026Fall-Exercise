@@ -217,3 +217,55 @@ Both are below the required 1e-3. The report is written to
 The large-scale temperature sweep and TRG are intentionally **not** implemented
 in this part.
 
+### Required L=64 case (installed binary)
+
+Install the binaries (both `thermo` and Part 1's `week10-svd`) with:
+
+```sh
+cd week10
+cargo install --path .
+```
+
+Then run the exact case from the learning sheet:
+
+```sh
+thermo --method boundary --l 64 --k 0.45 --chi 16 --out runs/boundary64
+```
+
+The solver runs sequentially (`Par::Seq`), so it does not spawn worker threads;
+the run used about 8 MB peak RSS and finished in a few seconds.
+
+| Quantity | Value |
+|---|---|
+| `logZ` | 3837.481617319013 |
+| `g = logZ / L²` | 0.936885160478 |
+| solver time | ≈ 2.3 s |
+| maximum retained bond dimension | 16 (`chi`); max before truncation 32 |
+| maximum discarded weight | 3.66e-11 |
+| final MPS tensors | 64 |
+| peak memory | ≈ 8 MB |
+
+Evidence is written to `runs/boundary64/` (`evidence.json`, `mps.json`).
+
+#### Verify the saved evidence
+
+```sh
+cd week10
+../week6/.venv/bin/python verify_boundary64.py
+```
+
+The script reads only the saved evidence and:
+
+- confirms `evidence.json` / `mps.json` and every required record (settings,
+  `logZ`, `g`, solver time, 64 final MPS tensors, 64 per-row normalization
+  scales, truncation diagnostics) are present and finite;
+- independently reconstructs
+  `logZ = Σ per-row log scales + ln(∏_j Σ_v M_j[a,v,b] b[v])` from the saved
+  final tensors and normalization scales, obtaining `g = 0.936885160478` with
+  absolute error **0** (< 1e-8);
+- checks physical reasonableness: `ln2 ≤ g ≤ ln2 + 2K(L−1)/L`, and compares
+  with the exact Onsager infinite-lattice value `g∞ = 0.943383773099`
+  (`|g − g∞| = 6.5e-3 < 0.05`, consistent with the open L=64 surface).
+
+The report is written to `runs/boundary64/verification.json` (Git-ignored).
+

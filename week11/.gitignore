@@ -1,0 +1,6 @@
+# Raw evidence produced by tnsample runs.
+/runs/
+# Figures produced by the Python plotting scripts.
+/artifacts/
+# Rust build output.
+/target/

@@ -1,0 +1,30 @@
+usage = "tnsample --mode gadgets --seed 2026 --out runs/gadgets"
+description = "Hard problems as magnets and tensor networks; no unstated defaults"
+
+[args]
+seed = "random seed, recorded with the run"
+out = "directory for this run's raw evidence"
+
+[args.gadgets]
+mode = """
+gadgets: with bits x as spins s = 2x - 1, enumerate every state of each gate
+energy below. Report the energy of every truth-table row, minimized over the
+helper spin w for XOR.
+  AND(a,b,z)    s_a s_b - 2 s_a s_z - 2 s_b s_z - s_a - s_b + 2 s_z
+  OR(a,b,z)     s_a s_b - 2 s_a s_z - 2 s_b s_z + s_a + s_b - 2 s_z
+  NOT(a,z)      s_a s_z
+  COPY(a,z)     -s_a s_z
+  SET0(z)       s_z
+  SET1(z)       -s_z
+  XOR(a,b,z,w)  s_a s_b - s_a s_z - 2 s_a s_w - s_b s_z - 2 s_b s_w + 2 s_z s_w
+                - s_a - s_b + s_z + 2 s_w
+Also enumerate the circuit AND(a,b,t) + NOT(t,out) + SET1(out) and report the
+energy of each of its 16 states.
+"""
+
+[writes]
+stdout = "one tab-separated table with a header: mode, metric, value, runtime_ms"
+"<out>/run.json" = """
+Save the schema version, mode, seed, run parameters and summary numbers, with
+the full-precision evidence needed to recompute them.
+"""

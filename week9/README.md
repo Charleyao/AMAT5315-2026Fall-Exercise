@@ -868,8 +868,12 @@ cargo +1.96.0 test --release --jobs 1
 - Greedy tie-breaking is nondeterministic; 12 actual omeco GreedyMethod starts
   are compared and the best memory-feasible plan is saved. A fresh reproduction
   can therefore select a different Greedy plan and different work.
-- omeco TreeSA does not expose a caller RNG seed. Its internal trial seeds are
-  `42 + trial`; the stored `42` identifies this configuration.
+- **TreeSA seeding audit:** the stored `--tree-seed 42` does **not** control
+  omeco 0.2.6's internal TreeSA randomness. omeco hard-codes trial `t` to
+  `SmallRng::seed_from_u64(42 + t)` in `treesa.rs`. The saved seed is search
+  metadata only; the plan is reproducible because omeco's internal trial seeds
+  are fixed, not because the saved seed is injected. Fixing this would require
+  patching or vendoring omeco.
 - BP does not converge within 1000 sweeps on Promedus_14 and its selected-query
   marginals are substantially wrong. This is reported honestly.
 - Exact inference returns only the three requested query marginals; BP returns

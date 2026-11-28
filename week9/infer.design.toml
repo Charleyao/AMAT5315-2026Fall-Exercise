@@ -46,7 +46,7 @@ pr = "path to Promedus_14.uai.PR"
 mar = "path to Promedus_14.uai.MAR"
 out = "root directory for Promedus exact artifacts"
 greedy-runs = "number of actual omeco GreedyMethod starts; best memory-feasible plan is saved"
-tree-seed = "stored seed for the time-optimized omeco TreeSA search"
+tree-seed = "stored TreeSA metadata; omeco 0.2.6 hard-codes trial seeds 42+t and does not accept a caller seed"
 memory-limit-mib = "maximum estimated working set before a plan is rejected"
 
 [writes.promedus_exact]

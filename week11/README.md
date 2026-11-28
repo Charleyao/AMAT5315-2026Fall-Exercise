@@ -134,13 +134,23 @@ against the saved evidence.
 
 ## Plot
 
+Two figures can be produced from the saved run. Both read only
+`runs/gadgets/run.json`.
+
 ```sh
 cd week11
 python plot_gadgets.py runs/gadgets/run.json artifacts/gadgets.png
+python plot_gates.py   runs/gadgets/run.json artifacts/gates.png
 ```
 
-The figure has one energy-landscape bar chart per gate plus the circuit.
-Ground-state bars are green and the ground-state energy is a dashed line.
+- `plot_gadgets.py` → `artifacts/gadgets.png`: one energy-landscape bar chart
+  per gate plus the circuit.
+- `plot_gates.py` → `artifacts/gates.png`: the two-panel summary. Panel (a)
+  shows every enumerated state of the seven gates (one column per gate); panel
+  (b) shows all 16 circuit states. A row is **valid** (teal) when its energy
+  equals the gate/circuit ground-state energy and **invalid** (orange)
+  otherwise; the legends give the valid/invalid counts, and panel (b) lists the
+  three satisfying circuit rows.
 
 ## Git-ignored outputs
 

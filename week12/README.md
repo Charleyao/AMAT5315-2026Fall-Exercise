@@ -257,7 +257,18 @@ workshop trace.
 python plot_neural_bnb.py     # reads model.json, bnb_strong dataset, eval_test
 ```
 
-Writes `artifacts/neural_bnb.png`: panel (a) training/validation
+```sh
+python plot_eval.py            # reads eval_test and eval_transfer runs
+```
+
+Writes `artifacts/eval.png`: panel (a) grouped mean-node bars for all four
+policies on the 22-spin and 30-spin graph sets, panel (b) the 30-spin mean
+wall time split into HiGHS LP time, feature-plus-inference time and other.
+It prints the requested means, the maximum HiGHS error and the
+`lp_solves == nodes` checks.
+
+Writes `artifacts/neural_bnb.png` (from `plot_neural_bnb.py`): panel (a)
+training/validation
 cross-entropy with the best checkpoint marked, panel (b) independently sorted
 explored nodes for most-frac, neural and strong on the 16 unseen seed-3026
 instances.  It prints the split counts, parity error, exactness checks, mean

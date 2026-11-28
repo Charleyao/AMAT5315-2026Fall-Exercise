@@ -1,28 +1,32 @@
-//! End-to-end test of the `branchopt` binary contract from the design file.
+//! End-to-end tests of the `branchopt` binary contract from the design file.
 
 use std::process::Command;
+
+fn run(args: &[&str]) -> std::process::Output {
+    Command::new(env!("CARGO_BIN_EXE_branchopt"))
+        .args(args)
+        .output()
+        .unwrap()
+}
 
 #[test]
 fn cli_gap_end_to_end() {
     let dir = tempfile::tempdir().unwrap();
     let out = dir.path().join("gap");
-    let output = Command::new(env!("CARGO_BIN_EXE_branchopt"))
-        .args([
-            "--mode",
-            "gap",
-            "--spins",
-            "6",
-            "--edges",
-            "8",
-            "--count",
-            "2",
-            "--seed",
-            "2026",
-            "--out",
-            out.to_str().unwrap(),
-        ])
-        .output()
-        .unwrap();
+    let output = run(&[
+        "--mode",
+        "gap",
+        "--spins",
+        "6",
+        "--edges",
+        "8",
+        "--count",
+        "2",
+        "--seed",
+        "2026",
+        "--out",
+        out.to_str().unwrap(),
+    ]);
 
     assert!(
         output.status.success(),
@@ -42,25 +46,112 @@ fn cli_gap_end_to_end() {
 }
 
 #[test]
+fn cli_bnb_end_to_end() {
+    let dir = tempfile::tempdir().unwrap();
+    let out = dir.path().join("bnb");
+    let output = run(&[
+        "--mode",
+        "bnb",
+        "--policy",
+        "strong",
+        "--spins",
+        "12",
+        "--edges",
+        "20",
+        "--count",
+        "2",
+        "--seed",
+        "5",
+        "--out",
+        out.to_str().unwrap(),
+    ]);
+
+    assert!(
+        output.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    assert_eq!(
+        stdout.lines().next().unwrap(),
+        "mode\tmetric\tvalue\truntime_ms"
+    );
+    for line in stdout.lines().skip(1) {
+        assert_eq!(line.split('\t').count(), 4, "row: {line}");
+        assert!(line.starts_with("bnb\t"), "row: {line}");
+    }
+
+    let raw = std::fs::read_to_string(out.join("run.json")).unwrap();
+    let json: serde_json::Value = serde_json::from_str(&raw).unwrap();
+    assert_eq!(json["mode"], "bnb");
+    assert_eq!(json["parameters"]["policy"], "strong");
+    assert_eq!(json["workshop_trace"]["nodes"].as_array().unwrap().len(), 3);
+    assert_eq!(json["instances"].as_array().unwrap().len(), 2);
+}
+
+#[test]
+fn cli_bnb_requires_policy() {
+    let dir = tempfile::tempdir().unwrap();
+    let output = run(&[
+        "--mode",
+        "bnb",
+        "--spins",
+        "12",
+        "--edges",
+        "20",
+        "--count",
+        "1",
+        "--seed",
+        "1",
+        "--out",
+        dir.path().to_str().unwrap(),
+    ]);
+    assert!(!output.status.success());
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    assert!(stderr.contains("requires --policy"), "stderr: {stderr}");
+}
+
+#[test]
+fn cli_bnb_rejects_neural_policy() {
+    let dir = tempfile::tempdir().unwrap();
+    let output = run(&[
+        "--mode",
+        "bnb",
+        "--policy",
+        "neural",
+        "--spins",
+        "12",
+        "--edges",
+        "20",
+        "--count",
+        "1",
+        "--seed",
+        "1",
+        "--out",
+        dir.path().to_str().unwrap(),
+    ]);
+    assert!(!output.status.success());
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    assert!(stderr.contains("not implemented"), "stderr: {stderr}");
+}
+
+#[test]
 fn cli_rejects_unknown_mode() {
     let dir = tempfile::tempdir().unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_branchopt"))
-        .args([
-            "--mode",
-            "bnb",
-            "--spins",
-            "6",
-            "--edges",
-            "8",
-            "--count",
-            "1",
-            "--seed",
-            "1",
-            "--out",
-            dir.path().to_str().unwrap(),
-        ])
-        .output()
-        .unwrap();
+    let output = run(&[
+        "--mode",
+        "eval",
+        "--spins",
+        "6",
+        "--edges",
+        "8",
+        "--count",
+        "1",
+        "--seed",
+        "1",
+        "--out",
+        dir.path().to_str().unwrap(),
+    ]);
     assert!(!output.status.success());
     let stderr = String::from_utf8(output.stderr).unwrap();
     assert!(stderr.contains("not implemented"), "stderr: {stderr}");

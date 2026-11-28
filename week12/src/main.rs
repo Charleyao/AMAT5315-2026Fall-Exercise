@@ -1,15 +1,17 @@
 //! `branchopt` command-line entry point.
 //!
-//! Contract: `branchopt --mode gap --spins 22 --edges 52 --count 16 \
-//!            --seed 2026 --out artifacts/gap`
-//! (see `branchopt.design.toml`).
+//! Contract (see `branchopt.design.toml`):
+//!   branchopt --mode gap --spins 22 --edges 52 --count 16 --seed 2026 \
+//!             --out artifacts/gap
+//!   branchopt --mode bnb --policy most-frac --spins 22 --edges 52 \
+//!             --count 16 --seed 2026 --out artifacts/bnb-most-frac
 
 use std::path::PathBuf;
 
-use anyhow::{bail, Result};
+use anyhow::{anyhow, bail, Result};
 use clap::Parser;
 
-use branchopt::{format_table, run_gap, GapParams, MODE_GAP};
+use branchopt::{format_table, run_bnb, run_gap, BnbParams, GapParams, Policy, MODE_BNB, MODE_GAP};
 
 /// Spin-glass integer programs and branching rules.
 #[derive(Debug, Parser)]
@@ -18,6 +20,10 @@ struct Cli {
     /// Study mode: gap | bnb | eval.
     #[arg(long, value_name = "MODE")]
     mode: String,
+
+    /// Branching rule for --mode bnb: most-frac | strong.
+    #[arg(long, value_name = "POLICY")]
+    policy: Option<String>,
 
     /// Number of spins n of each random instance.
     #[arg(long, value_name = "N")]
@@ -43,20 +49,36 @@ struct Cli {
 fn main() -> Result<()> {
     let cli = Cli::parse();
 
-    if cli.mode != MODE_GAP {
-        bail!(
-            "unknown --mode {:?}; supported modes: {} (bnb and eval are not implemented yet)",
-            cli.mode,
-            MODE_GAP
-        );
-    }
-
-    let params = GapParams {
-        spins: cli.spins,
-        edges: cli.edges,
-        count: cli.count,
+    let rows = match cli.mode.as_str() {
+        MODE_GAP => {
+            if cli.policy.is_some() {
+                bail!("--policy is only valid with --mode bnb");
+            }
+            let params = GapParams {
+                spins: cli.spins,
+                edges: cli.edges,
+                count: cli.count,
+            };
+            run_gap(params, cli.seed, &cli.out)?
+        }
+        MODE_BNB => {
+            let raw = cli
+                .policy
+                .as_deref()
+                .ok_or_else(|| anyhow!("--mode bnb requires --policy <most-frac|strong>"))?;
+            let policy = Policy::parse(raw)?;
+            let params = BnbParams {
+                spins: cli.spins,
+                edges: cli.edges,
+                count: cli.count,
+            };
+            run_bnb(params, cli.seed, policy, &cli.out)?
+        }
+        other => bail!(
+            "unknown --mode {other:?}; supported modes: {MODE_GAP}, {MODE_BNB} (eval is not implemented yet)"
+        ),
     };
-    let rows = run_gap(params, cli.seed, &cli.out)?;
+
     print!("{}", format_table(&rows));
     Ok(())
 }

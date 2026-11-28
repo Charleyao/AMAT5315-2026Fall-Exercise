@@ -1,20 +1,30 @@
 # Week 12: `branchopt`
 
 Solve random Spin Glass integer programs with HiGHS and study the integrality
-gap between the LP relaxation and the integer optimum. The contract is
-`branchopt.design.toml`; `--mode gap` is implemented, `--mode bnb` and
-`--mode eval` are reserved for later steps.
+gap between the LP relaxation and the integer optimum. The contract is `branchopt.design.toml`; `--mode gap` (Part 1) and
+`--mode bnb` (most-frac and strong branching) are implemented, `--mode eval`
+is reserved for a later step.
 
 ## Usage
 
 ```sh
 cargo build --offline
+
+# Part 1: gap study
 ./target/debug/branchopt --mode gap --spins 22 --edges 52 --count 16 \
     --seed 2026 --out artifacts/gap
+
+# Branch-and-Bound with a branching rule
+./target/debug/branchopt --mode bnb --policy most-frac --spins 22 --edges 52 \
+    --count 16 --seed 2026 --out artifacts/bnb-most-frac
+./target/debug/branchopt --mode bnb --policy strong --spins 22 --edges 52 \
+    --count 16 --seed 2026 --out artifacts/bnb-strong
 ```
 
-The command writes a tab-separated table to stdout (`mode, metric, value,
-runtime_ms`) and all raw evidence to `<out>/run.json`.
+Every command writes a tab-separated table to stdout (`mode, metric, value,
+runtime_ms`) and all raw evidence to `<out>/run.json`.  The `neural` and
+`root-neural` policies are declared in the design but not implemented yet and
+are rejected with an explicit error.
 
 ## Model (as specified)
 
@@ -77,6 +87,51 @@ Runtime (release build): 16 instances take ~1.09 s total (mean 68 ms, max
 133 ms); almost all of it is HiGHS MILP work, which is why release and debug
 timings are close.
 
+## Branch-and-Bound (`--mode bnb`)
+
+Depth-first search with no initial incumbent.  A node LP is pruned when it is
+infeasible or its bound is `>= incumbent - 1e-6`; a spin is free when
+`1e-6 < x_i < 1 - 1e-6`.  Children are visited with the one nearer the LP
+value first, and at `x_i = 0.5` the `x_i = 1` child first.
+
+- `most-frac`: branch on the free spin closest to 0.5 (ties: lowest index).
+- `strong`: probe both child LPs of every free spin and maximise
+  `max(d0, 1e-6) * max(d1, 1e-6)`, where a gain is the child bound minus the
+  parent bound, or `1e6` for an infeasible/pruned child.  Probes are counted in
+  `lp_solves` but never update the incumbent; ties go to the lowest index.
+
+`nodes` counts Branch-and-Bound nodes whose LP was solved; `lp_solves` also
+includes the strong-branching trial LPs.
+
+### Workshop trace (required by the design)
+
+| node | branch | status | LP bound | x |
+|---:|---|---|---:|---|
+| 0 | root | branched | 27.666667 | (2.333333, 2.666667) |
+| 1 | x2 <= 2 | integral | 27.000000 | (3, 2) |
+| 2 | x2 >= 3 | pruned_bound | 26.750000 | (1.75, 3) |
+
+The root splits on `x2` and visits `x2 <= 2` first, which is integral
+(optimum 27); the sibling is pruned at 26.75.
+
+### Results: 16 instances, n=22, m=52, seed=2026
+
+| metric | most-frac | strong |
+|---|---:|---:|
+| ground states matching HiGHS | 16 / 16 | 16 / 16 |
+| max abs error vs HiGHS | 0.0 | 0.0 |
+| mean nodes | 44.875 | **14.250** |
+| max nodes | 97 | 27 |
+| mean LP solves | 44.875 | 265.250 |
+| total LP solves | 718 | 4244 |
+| total search time (release) | **1.28 s** | 7.57 s |
+| mean search time per instance | 80 ms | 473 ms |
+
+Both rules return exactly the same 16 ground-state energies.  Strong
+branching cuts the tree by ~3.1x but needs ~5.9x more LP solves, so on these
+small instances most-frac is ~5.9x faster in wall-clock time.  Reruns
+reproduce energies, node counts and LP counts exactly (only timings vary).
+
 ## Figure
 
 ```sh
@@ -119,8 +174,10 @@ src/splitmix.rs         SplitMix64 exactly as specified
 src/instance.rs         generator, energies, spin conventions
 src/model.rs            LP/MILP models, square and workshop benchmarks
 src/run.rs              gap study, summary, TSV and run.json evidence
+src/bnb.rs              Branch-and-Bound, policies, workshop trace
 src/main.rs             CLI
-tests/gap.rs            unit/integration tests
+tests/gap.rs            Part 1 unit/integration tests
+tests/bnb.rs            B&B, policy and trace tests
 tests/cli.rs            binary contract tests
 plot_gap.py             two-panel figure from artifacts/gap/run.json
 ```

@@ -6,7 +6,12 @@
   "beta": 2.0,
   "num_samples": 2000,
   "ground_energy": -299,
+  "log_z": 598.3179452170027,
   "predicted_ground_state_count": 1,
+  "boltzmann_ground_probability": 0.7276426497680292,
+  "predicted_ground_state_hits": 1455.2852995360583,
+  "predicted_hits_sigma": 19.908732958507954,
+  "predicted_hits_formula": "num_samples * g0 * exp(-beta*Emin - logZ)",
   "observed_ground_state_hits": 1462,
   "sample_index": 0,
   "target_config_bits": [

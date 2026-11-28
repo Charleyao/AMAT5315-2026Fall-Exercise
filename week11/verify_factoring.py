@@ -14,6 +14,7 @@ and for the committed record.
 """
 
 import json
+import math
 import subprocess
 import sys
 from pathlib import Path
@@ -73,7 +74,22 @@ def main():
     count = load(RUNS / "count_f15/run.json")
     sample = load(RUNS / "sample_f15/run.json")
     ground = count["min_energy"]
-    predicted_count = count["min_energy_count"]
+    g0 = int(count["min_energy_count"])
+    beta = sample["parameters"]["beta"]
+    assert abs(count["parameters"]["beta"] - beta) < 1e-12, (
+        count["parameters"]["beta"],
+        beta,
+    )
+    log_z = count["log_z"]
+    num_samples = len(sample["samples"])
+    # Probability that one draw is *any* ground state, and the expected number
+    # of ground-state hits in `num_samples` independent draws.
+    ground_probability = g0 * math.exp(-beta * ground - log_z)
+    predicted_hits = num_samples * ground_probability
+    hits_sigma = math.sqrt(
+        num_samples * ground_probability * (1.0 - ground_probability)
+    )
+    assert 0.0 < ground_probability <= 1.0, ground_probability
     assert sample["summary"]["min_energy"] == ground, (
         sample["summary"]["min_energy"],
         ground,
@@ -84,13 +100,21 @@ def main():
         if sample_entry["energy"] == ground
     ]
     assert hits, "the sample run contains no ground-state configuration"
+    assert abs(len(hits) - predicted_hits) <= 5.0 * hits_sigma + 1.0, (
+        len(hits),
+        predicted_hits,
+        hits_sigma,
+    )
     sample_index, ground_sample = hits[0]
     bits = bits_from_spins(ground_sample["spins"])
     assert len(bits) == sample["model"]["num_vars"]
     print(
-        f"N=15: beta={sample['parameters']['beta']}, "
-        f"ground E={ground}, predicted count={predicted_count}, "
-        f"ground hits={len(hits)}/{len(sample['samples'])}"
+        f"N=15: beta={beta}, ground E={ground}, g0={g0}, logZ={log_z}"
+    )
+    print(
+        f"  predicted ground-state hits = {num_samples} * g0 * "
+        f"exp(-beta*Emin - logZ) = {predicted_hits:.3f} "
+        f"(sigma {hits_sigma:.3f}); observed = {len(hits)}/{num_samples}"
     )
 
     # ------------------------------------------------- pred extract / decode
@@ -139,7 +163,14 @@ def main():
         "beta": sample["parameters"]["beta"],
         "num_samples": len(sample["samples"]),
         "ground_energy": ground,
-        "predicted_ground_state_count": predicted_count,
+        "log_z": log_z,
+        "predicted_ground_state_count": g0,
+        "boltzmann_ground_probability": ground_probability,
+        "predicted_ground_state_hits": predicted_hits,
+        "predicted_hits_sigma": hits_sigma,
+        "predicted_hits_formula": (
+            "num_samples * g0 * exp(-beta*Emin - logZ)"
+        ),
         "observed_ground_state_hits": len(hits),
         "sample_index": sample_index,
         "target_config_bits": bits,

@@ -13,6 +13,7 @@ Usage:
 """
 
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -74,7 +75,13 @@ def main():
     # ------------------------------------------------------------- panel (b)
     energies = np.array([entry["energy"] for entry in sample["samples"]], dtype=int)
     ground = count["min_energy"]
-    predicted = count["min_energy_count"]
+    g0 = int(count["min_energy_count"])
+    beta = sample["parameters"]["beta"]
+    log_z = count["log_z"]
+    num_samples = len(energies)
+    # Expected number of ground-state samples, not the degeneracy g0 itself.
+    ground_probability = g0 * math.exp(-beta * ground - log_z)
+    predicted_hits = num_samples * ground_probability
     hits = int(np.sum(energies == ground))
     lo, hi = int(energies.min()), int(energies.max())
     # Energies are odd integers; two-wide bins centre each bar on its energy.
@@ -107,10 +114,15 @@ def main():
     ax_hist.legend(loc="upper right", fontsize=8)
 
     note = (
-        f"predicted ground-state count = {predicted}\n"
-        f"observed ground-state hits = {hits}/{len(energies)}"
+        f"ground-state count g0 = {g0}\n"
+        f"predicted hits = {num_samples} g0 exp(-beta Emin - logZ)\n"
+        f"               = {predicted_hits:.1f} / {num_samples}\n"
+        f"observed hits  = {hits} / {num_samples}"
     )
     if evidence is not None:
+        assert (
+            abs(evidence["predicted_ground_state_hits"] - predicted_hits) < 1e-9
+        ), (evidence["predicted_ground_state_hits"], predicted_hits)
         fact = evidence["factoring"]
         note += (
             f"\npred extract: {fact['first_factor']} x "

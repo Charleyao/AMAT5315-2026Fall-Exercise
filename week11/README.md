@@ -215,9 +215,13 @@ The `scale_k` bundles are Factoring instances with `m = n = k` and target
 * **(a)** greedy vs treesa `sc` for `k = 2..8`.  Treesa keeps `sc` at
   4, 7, 9, 11, 13, 15, 17, while greedy grows to 5, 10, 17, 21, 30, 36, 47.
 * **(b)** the N=15 energy histogram from `runs/sample_f15`
-  (2000 draws, `beta = 2.0`), with the ground energy -299 from
-  `runs/count_f15` and its **predicted ground-state count = 1**.  The samples
-  hit the ground state 1462/2000 times.
+  (2000 draws, `beta = 2.0`).  `runs/count_f15` gives the ground energy -299,
+  the degeneracy `g0 = 1`, and `log Z = 598.3179...`.  The expected number of
+  ground-state samples is
+  `N g0 exp(-beta Emin - log Z) = 2000 * 1 * exp(2*299 - 598.3179...) = 1455.4`,
+  and the saved samples hit the ground state 1462/2000 times.  The figure shows
+  both the degeneracy `g0 = 1` and the predicted hit count; they are different
+  quantities.
 
 A ground-state sample is decoded back to the source problem with:
 
@@ -226,11 +230,15 @@ pred extract runs/pred/factor_15.bundle.json --config <104 target bits> --json
 ```
 
 `verify_factoring.py` performs that call, checks the returned Factoring
-solution with `pred evaluate`, and writes [`factoring_evidence.json`](factoring_evidence.json).
-The decoded solution is `[1,1,1,0,1]`; Factoring stores the factors as
-little-endian bit vectors (first `m = 2` bits, then `n = 3` bits), giving
-`3 x 5 = 15`.  The target evaluation is `Min(-299)` and the source evaluation
-is `Min(0)`.
+solution with `pred evaluate`, checks the predicted ground-state hit count
+`N g0 exp(-beta Emin - log Z)` against the observed count (within five
+binomial standard deviations), and writes
+[`factoring_evidence.json`](factoring_evidence.json).
+The evidence records the degeneracy `g0`, `log Z`, the Boltzmann ground-state
+probability, and the predicted/observed hit counts.  The decoded solution is
+`[1,1,1,0,1]`; Factoring stores the factors as little-endian bit vectors (first
+`m = 2` bits, then `n = 3` bits), giving `3 x 5 = 15`.  The target evaluation
+is `Min(-299)` and the source evaluation is `Min(0)`.
 
 ## Git-ignored outputs
 

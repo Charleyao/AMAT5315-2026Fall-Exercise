@@ -459,6 +459,88 @@ error, and the rebuilt final tensor differs from `final_tensor.bin` by
 
 All TRG jobs run sequentially (`Par::Seq` SVD, no worker threads), and the
 regrouping uses the matrix-product contraction `X Y` for efficiency. Part 1 and
-the Boundary-MPS path are unchanged. The large-scale TRG temperature sweep is
-intentionally **not** run yet.
+the Boundary-MPS path are unchanged.
+
+### TRG specific-heat peak study
+
+`sweep_trg.py` runs the periodic TRG peak study sequentially and resumably.
+
+| Stage | L | chi | K range | c_V step h |
+|---|---|---|---|---|
+| coarse sweep | 64, 256, 1024 | 16 | 0.40 … 0.50, step 0.0025 | 0.0025 |
+| refinement | 64, 256, 1024 | 16 and 32 | 9 points, step 0.00125, centred on the coarse peak | 0.00125 |
+| wider-step check | 64, 256, 1024 | 32 | every other refined sample | 0.0025 |
+
+```sh
+cd week10
+cargo install --path . --force
+../week6/.venv/bin/python sweep_trg.py
+```
+
+Every run is cached under `runs/trg_study/cases/<tag>/`. Before reuse the cache
+is validated (model/settings, `2 log2(L)` steps, cumulative scale, closure,
+logZ, per-step split-factor sizes). A second invocation reported **177 cache
+reuses and 0 reruns**.
+
+**Coarse peaks**
+
+| L | K_peak | T_peak | c_V,max |
+|---|---|---|---|
+| 64 | 0.437500 | 2.285714286 | 2.251705862 |
+| 256 | 0.440000 | 2.272727273 | 2.824851558 |
+| 1024 | 0.440000 | 2.272727273 | 2.948088041 |
+
+**Refined peaks**
+
+| L | chi=16, h=0.00125 | chi=32, h=0.00125 | chi=32, h=0.0025 |
+|---|---|---|---|
+| 64 | 2.283843868 | 2.281601855 | 2.281598316 |
+| 256 | 2.272536962 | 2.272260190 | 2.271899889 |
+| 1024 | 2.270812696 | 2.270012404 | 2.270708648 |
+
+**Peak stability**
+
+| L | chi=16 → chi=32 | h=0.00125 → h=0.0025 |
+|---|---|---|
+| 64 | 0.098 % | 0.0002 % |
+| 256 | 0.012 % | 0.016 % |
+| 1024 | 0.035 % | 0.031 % |
+
+All are far inside the 1 % target.
+
+**Tc extrapolation** (`T_peak = Tc + a/L`, refined chi=32)
+
+| Source | Fit range | Tc | relative error vs Onsager |
+|---|---|---|---|
+| h=0.00125 | L=64,256,1024 | 2.269205 | 0.0009 % |
+| h=0.00125 | L=256,1024 | 2.269263 | 0.0034 % |
+| h=0.0025 | L=64,256,1024 | 2.269489 | 0.0134 % |
+| h=0.0025 | L=256,1024 | 2.270312 | 0.0496 % |
+
+Onsager `Tc = 2.269185314213`; every estimate is within 0.05 %.
+
+**Full evidence reconstruction.** `verify_trg_study.py` rebuilds the final
+tensor of all nine L=1024 chi=32 peak-fit runs from the saved initial tensor,
+normalization scales and `S1..S4` factors, then recomputes the closure, `logZ`
+and `g`:
+
+```sh
+OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \
+    ../week6/.venv/bin/python verify_trg_study.py
+```
+
+Max errors over the nine runs: `|logZ| = 2.3e-10`, `|g| = 2.2e-16`, final-tensor
+difference `4.4e-16`. All pass. The earlier small-lattice checks
+(`verify_trg.py`, `verify_trg1024.py`) are preserved and copied to
+`runs/trg_study/small_lattice_verification.json`.
+
+Saved evidence: `runs/trg_study/coarse/L*.csv|json`,
+`runs/trg_study/refined/L*_chi*.csv|json`, `coarse_peaks.json`,
+`refined_peaks.json`, `chi_h_comparison.json`, `extrapolation.json`,
+`summary.json`, `env.json`, `results.json`, `full_reconstruction.json`, and the
+full per-run evidence under `runs/trg_study/cases/` (~926 MB). Figure:
+`artifacts/trg-critical.png` — (a) `c_V` versus `T` for L=64,256,1024 with
+coarse and refined points; (b) `T_peak` versus `1/L` with both fits and the
+Onsager value. Generated data and the figure are Git-ignored. Everything ran
+sequentially (`Par::Seq`), with peak RSS ≤ ~128 MB per chi=32 run.
 

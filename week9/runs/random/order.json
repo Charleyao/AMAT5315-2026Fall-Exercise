@@ -1,0 +1,1034 @@
+{
+  "analysis": {
+    "performed_without_contraction": false,
+    "recount_matches_saved": true,
+    "recounted_largest_tensor_size": 64,
+    "recounted_work": 296,
+    "retained_labels_match": true,
+    "step_count_match": true,
+    "stored_largest_tensor_size": 64,
+    "stored_work": 296
+  },
+  "complexity": {
+    "inputs": [
+      {
+        "id": 0,
+        "label_names": [
+          "A"
+        ],
+        "labels": [
+          0
+        ],
+        "size": 2
+      },
+      {
+        "id": 1,
+        "label_names": [
+          "A",
+          "T"
+        ],
+        "labels": [
+          0,
+          1
+        ],
+        "size": 4
+      },
+      {
+        "id": 2,
+        "label_names": [
+          "S"
+        ],
+        "labels": [
+          2
+        ],
+        "size": 2
+      },
+      {
+        "id": 3,
+        "label_names": [
+          "S",
+          "L"
+        ],
+        "labels": [
+          2,
+          3
+        ],
+        "size": 4
+      },
+      {
+        "id": 4,
+        "label_names": [
+          "S",
+          "B"
+        ],
+        "labels": [
+          2,
+          4
+        ],
+        "size": 4
+      },
+      {
+        "id": 5,
+        "label_names": [
+          "T",
+          "L",
+          "E"
+        ],
+        "labels": [
+          1,
+          3,
+          5
+        ],
+        "size": 8
+      },
+      {
+        "id": 6,
+        "label_names": [
+          "E",
+          "X"
+        ],
+        "labels": [
+          5,
+          6
+        ],
+        "size": 4
+      },
+      {
+        "id": 7,
+        "label_names": [
+          "B",
+          "E",
+          "D"
+        ],
+        "labels": [
+          4,
+          5,
+          7
+        ],
+        "size": 8
+      },
+      {
+        "id": 8,
+        "label_names": [
+          "A"
+        ],
+        "labels": [
+          0
+        ],
+        "size": 2
+      },
+      {
+        "id": 9,
+        "label_names": [
+          "D"
+        ],
+        "labels": [
+          7
+        ],
+        "size": 2
+      }
+    ],
+    "largest_intermediate": {
+      "id": 16,
+      "kind": "intermediate",
+      "label_names": [
+        "A",
+        "T",
+        "S",
+        "L",
+        "B",
+        "E"
+      ],
+      "labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "size": 64,
+      "step": 6
+    },
+    "largest_tensor": {
+      "id": 16,
+      "kind": "intermediate",
+      "label_names": [
+        "A",
+        "T",
+        "S",
+        "L",
+        "B",
+        "E"
+      ],
+      "labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "size": 64,
+      "step": 6
+    },
+    "largest_tensor_size": 64,
+    "steps": [
+      {
+        "contracted_label_names": [],
+        "contracted_labels": [],
+        "cost": 16,
+        "left": 3,
+        "output_size": 16,
+        "result": 10,
+        "retained_label_names": [
+          "A",
+          "T",
+          "S",
+          "L"
+        ],
+        "retained_labels": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "right": 1,
+        "step": 0,
+        "union_label_names": [
+          "S",
+          "L",
+          "A",
+          "T"
+        ],
+        "union_labels": [
+          2,
+          3,
+          0,
+          1
+        ],
+        "union_size": 16
+      },
+      {
+        "contracted_label_names": [],
+        "contracted_labels": [],
+        "cost": 16,
+        "left": 0,
+        "output_size": 16,
+        "result": 11,
+        "retained_label_names": [
+          "A",
+          "B",
+          "E",
+          "D"
+        ],
+        "retained_labels": [
+          0,
+          4,
+          5,
+          7
+        ],
+        "right": 7,
+        "step": 1,
+        "union_label_names": [
+          "A",
+          "B",
+          "E",
+          "D"
+        ],
+        "union_labels": [
+          0,
+          4,
+          5,
+          7
+        ],
+        "union_size": 16
+      },
+      {
+        "contracted_label_names": [],
+        "contracted_labels": [],
+        "cost": 16,
+        "left": 5,
+        "output_size": 16,
+        "result": 12,
+        "retained_label_names": [
+          "T",
+          "L",
+          "E",
+          "D"
+        ],
+        "retained_labels": [
+          1,
+          3,
+          5,
+          7
+        ],
+        "right": 9,
+        "step": 2,
+        "union_label_names": [
+          "T",
+          "L",
+          "E",
+          "D"
+        ],
+        "union_labels": [
+          1,
+          3,
+          5,
+          7
+        ],
+        "union_size": 16
+      },
+      {
+        "contracted_label_names": [
+          "X"
+        ],
+        "contracted_labels": [
+          6
+        ],
+        "cost": 8,
+        "left": 6,
+        "output_size": 4,
+        "result": 13,
+        "retained_label_names": [
+          "A",
+          "E"
+        ],
+        "retained_labels": [
+          0,
+          5
+        ],
+        "right": 8,
+        "step": 3,
+        "union_label_names": [
+          "E",
+          "X",
+          "A"
+        ],
+        "union_labels": [
+          5,
+          6,
+          0
+        ],
+        "union_size": 8
+      },
+      {
+        "contracted_label_names": [],
+        "contracted_labels": [],
+        "cost": 16,
+        "left": 4,
+        "output_size": 16,
+        "result": 14,
+        "retained_label_names": [
+          "A",
+          "S",
+          "B",
+          "E"
+        ],
+        "retained_labels": [
+          0,
+          2,
+          4,
+          5
+        ],
+        "right": 13,
+        "step": 4,
+        "union_label_names": [
+          "S",
+          "B",
+          "A",
+          "E"
+        ],
+        "union_labels": [
+          2,
+          4,
+          0,
+          5
+        ],
+        "union_size": 16
+      },
+      {
+        "contracted_label_names": [
+          "D"
+        ],
+        "contracted_labels": [
+          7
+        ],
+        "cost": 64,
+        "left": 11,
+        "output_size": 32,
+        "result": 15,
+        "retained_label_names": [
+          "A",
+          "T",
+          "L",
+          "B",
+          "E"
+        ],
+        "retained_labels": [
+          0,
+          1,
+          3,
+          4,
+          5
+        ],
+        "right": 12,
+        "step": 5,
+        "union_label_names": [
+          "A",
+          "B",
+          "E",
+          "D",
+          "T",
+          "L"
+        ],
+        "union_labels": [
+          0,
+          4,
+          5,
+          7,
+          1,
+          3
+        ],
+        "union_size": 64
+      },
+      {
+        "contracted_label_names": [],
+        "contracted_labels": [],
+        "cost": 64,
+        "left": 14,
+        "output_size": 64,
+        "result": 16,
+        "retained_label_names": [
+          "A",
+          "T",
+          "S",
+          "L",
+          "B",
+          "E"
+        ],
+        "retained_labels": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "right": 10,
+        "step": 6,
+        "union_label_names": [
+          "A",
+          "S",
+          "B",
+          "E",
+          "T",
+          "L"
+        ],
+        "union_labels": [
+          0,
+          2,
+          4,
+          5,
+          1,
+          3
+        ],
+        "union_size": 64
+      },
+      {
+        "contracted_label_names": [
+          "S"
+        ],
+        "contracted_labels": [
+          2
+        ],
+        "cost": 64,
+        "left": 16,
+        "output_size": 32,
+        "result": 17,
+        "retained_label_names": [
+          "A",
+          "T",
+          "L",
+          "B",
+          "E"
+        ],
+        "retained_labels": [
+          0,
+          1,
+          3,
+          4,
+          5
+        ],
+        "right": 2,
+        "step": 7,
+        "union_label_names": [
+          "A",
+          "T",
+          "S",
+          "L",
+          "B",
+          "E"
+        ],
+        "union_labels": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "union_size": 64
+      },
+      {
+        "contracted_label_names": [
+          "A",
+          "T",
+          "L",
+          "B",
+          "E"
+        ],
+        "contracted_labels": [
+          0,
+          1,
+          3,
+          4,
+          5
+        ],
+        "cost": 32,
+        "left": 17,
+        "output_size": 1,
+        "result": 18,
+        "retained_label_names": [],
+        "retained_labels": [],
+        "right": 15,
+        "step": 8,
+        "union_label_names": [
+          "A",
+          "T",
+          "L",
+          "B",
+          "E"
+        ],
+        "union_labels": [
+          0,
+          1,
+          3,
+          4,
+          5
+        ],
+        "union_size": 32
+      }
+    ],
+    "work": 296
+  },
+  "evidence": "AD",
+  "inputs": [
+    {
+      "id": 0,
+      "label_names": [
+        "A"
+      ],
+      "labels": [
+        0
+      ],
+      "size": 2,
+      "source": "factor_0",
+      "uai_scope": [
+        0
+      ]
+    },
+    {
+      "id": 1,
+      "label_names": [
+        "A",
+        "T"
+      ],
+      "labels": [
+        0,
+        1
+      ],
+      "size": 4,
+      "source": "factor_1",
+      "uai_scope": [
+        1,
+        0
+      ]
+    },
+    {
+      "id": 2,
+      "label_names": [
+        "S"
+      ],
+      "labels": [
+        2
+      ],
+      "size": 2,
+      "source": "factor_2",
+      "uai_scope": [
+        2
+      ]
+    },
+    {
+      "id": 3,
+      "label_names": [
+        "S",
+        "L"
+      ],
+      "labels": [
+        2,
+        3
+      ],
+      "size": 4,
+      "source": "factor_3",
+      "uai_scope": [
+        3,
+        2
+      ]
+    },
+    {
+      "id": 4,
+      "label_names": [
+        "S",
+        "B"
+      ],
+      "labels": [
+        2,
+        4
+      ],
+      "size": 4,
+      "source": "factor_4",
+      "uai_scope": [
+        4,
+        2
+      ]
+    },
+    {
+      "id": 5,
+      "label_names": [
+        "T",
+        "L",
+        "E"
+      ],
+      "labels": [
+        1,
+        3,
+        5
+      ],
+      "size": 8,
+      "source": "factor_5",
+      "uai_scope": [
+        5,
+        3,
+        1
+      ]
+    },
+    {
+      "id": 6,
+      "label_names": [
+        "E",
+        "X"
+      ],
+      "labels": [
+        5,
+        6
+      ],
+      "size": 4,
+      "source": "factor_6",
+      "uai_scope": [
+        6,
+        5
+      ]
+    },
+    {
+      "id": 7,
+      "label_names": [
+        "B",
+        "E",
+        "D"
+      ],
+      "labels": [
+        4,
+        5,
+        7
+      ],
+      "size": 8,
+      "source": "factor_7",
+      "uai_scope": [
+        7,
+        5,
+        4
+      ]
+    },
+    {
+      "id": 8,
+      "label_names": [
+        "A"
+      ],
+      "labels": [
+        0
+      ],
+      "size": 2,
+      "source": "evidence_A",
+      "uai_scope": [
+        0
+      ]
+    },
+    {
+      "id": 9,
+      "label_names": [
+        "D"
+      ],
+      "labels": [
+        7
+      ],
+      "size": 2,
+      "source": "evidence_D",
+      "uai_scope": [
+        7
+      ]
+    }
+  ],
+  "method": "random",
+  "model_path": "asia.uai",
+  "observations": [
+    {
+      "id": 0,
+      "state": 0,
+      "variable": "A"
+    },
+    {
+      "id": 7,
+      "state": 0,
+      "variable": "D"
+    }
+  ],
+  "output_label_names": [],
+  "output_labels": [],
+  "result": {
+    "enumeration_evidence_mass": 0.004501374999999999,
+    "planned_evidence_mass": 0.004501375,
+    "reference_evidence_mass": 0.004501375000000001,
+    "relative_error_vs_enumeration": 1.9268817594366247e-16,
+    "relative_error_vs_reference": 1.926881759436624e-16,
+    "replay_evidence_mass": null,
+    "replay_matches_plan": null,
+    "replay_matches_reference": null
+  },
+  "root": 18,
+  "schema": "infer-week9-part3-plan-v1",
+  "seed": 42,
+  "steps": [
+    {
+      "contracted_labels": [],
+      "cost": 16,
+      "left": 3,
+      "left_labels": [
+        2,
+        3
+      ],
+      "output_size": 16,
+      "result": 10,
+      "retained_labels": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "right": 1,
+      "right_labels": [
+        0,
+        1
+      ],
+      "step": 0,
+      "union_labels": [
+        2,
+        3,
+        0,
+        1
+      ],
+      "union_size": 16
+    },
+    {
+      "contracted_labels": [],
+      "cost": 16,
+      "left": 0,
+      "left_labels": [
+        0
+      ],
+      "output_size": 16,
+      "result": 11,
+      "retained_labels": [
+        0,
+        4,
+        5,
+        7
+      ],
+      "right": 7,
+      "right_labels": [
+        4,
+        5,
+        7
+      ],
+      "step": 1,
+      "union_labels": [
+        0,
+        4,
+        5,
+        7
+      ],
+      "union_size": 16
+    },
+    {
+      "contracted_labels": [],
+      "cost": 16,
+      "left": 5,
+      "left_labels": [
+        1,
+        3,
+        5
+      ],
+      "output_size": 16,
+      "result": 12,
+      "retained_labels": [
+        1,
+        3,
+        5,
+        7
+      ],
+      "right": 9,
+      "right_labels": [
+        7
+      ],
+      "step": 2,
+      "union_labels": [
+        1,
+        3,
+        5,
+        7
+      ],
+      "union_size": 16
+    },
+    {
+      "contracted_labels": [
+        6
+      ],
+      "cost": 8,
+      "left": 6,
+      "left_labels": [
+        5,
+        6
+      ],
+      "output_size": 4,
+      "result": 13,
+      "retained_labels": [
+        0,
+        5
+      ],
+      "right": 8,
+      "right_labels": [
+        0
+      ],
+      "step": 3,
+      "union_labels": [
+        5,
+        6,
+        0
+      ],
+      "union_size": 8
+    },
+    {
+      "contracted_labels": [],
+      "cost": 16,
+      "left": 4,
+      "left_labels": [
+        2,
+        4
+      ],
+      "output_size": 16,
+      "result": 14,
+      "retained_labels": [
+        0,
+        2,
+        4,
+        5
+      ],
+      "right": 13,
+      "right_labels": [
+        0,
+        5
+      ],
+      "step": 4,
+      "union_labels": [
+        2,
+        4,
+        0,
+        5
+      ],
+      "union_size": 16
+    },
+    {
+      "contracted_labels": [
+        7
+      ],
+      "cost": 64,
+      "left": 11,
+      "left_labels": [
+        0,
+        4,
+        5,
+        7
+      ],
+      "output_size": 32,
+      "result": 15,
+      "retained_labels": [
+        0,
+        1,
+        3,
+        4,
+        5
+      ],
+      "right": 12,
+      "right_labels": [
+        1,
+        3,
+        5,
+        7
+      ],
+      "step": 5,
+      "union_labels": [
+        0,
+        4,
+        5,
+        7,
+        1,
+        3
+      ],
+      "union_size": 64
+    },
+    {
+      "contracted_labels": [],
+      "cost": 64,
+      "left": 14,
+      "left_labels": [
+        0,
+        2,
+        4,
+        5
+      ],
+      "output_size": 64,
+      "result": 16,
+      "retained_labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "right": 10,
+      "right_labels": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "step": 6,
+      "union_labels": [
+        0,
+        2,
+        4,
+        5,
+        1,
+        3
+      ],
+      "union_size": 64
+    },
+    {
+      "contracted_labels": [
+        2
+      ],
+      "cost": 64,
+      "left": 16,
+      "left_labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "output_size": 32,
+      "result": 17,
+      "retained_labels": [
+        0,
+        1,
+        3,
+        4,
+        5
+      ],
+      "right": 2,
+      "right_labels": [
+        2
+      ],
+      "step": 7,
+      "union_labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "union_size": 64
+    },
+    {
+      "contracted_labels": [
+        0,
+        1,
+        3,
+        4,
+        5
+      ],
+      "cost": 32,
+      "left": 17,
+      "left_labels": [
+        0,
+        1,
+        3,
+        4,
+        5
+      ],
+      "output_size": 1,
+      "result": 18,
+      "retained_labels": [],
+      "right": 15,
+      "right_labels": [
+        0,
+        1,
+        3,
+        4,
+        5
+      ],
+      "step": 8,
+      "union_labels": [
+        0,
+        1,
+        3,
+        4,
+        5
+      ],
+      "union_size": 32
+    }
+  ],
+  "variable_names": [
+    "A",
+    "T",
+    "S",
+    "L",
+    "B",
+    "E",
+    "X",
+    "D"
+  ]
+}

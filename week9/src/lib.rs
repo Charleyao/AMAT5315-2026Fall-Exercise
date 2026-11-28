@@ -7,6 +7,8 @@
 pub mod case;
 pub mod enumeration;
 pub mod network;
+pub mod plan;
+pub mod plan_exec;
 pub mod report;
 pub mod uai;
 pub mod validation;
@@ -14,6 +16,7 @@ pub mod validation;
 pub use case::Case;
 pub use enumeration::{Comparison, EnumerationResult};
 pub use network::ContractionResult;
+pub use plan::{OrderMethod, Plan};
 pub use report::RunReport;
 pub use uai::{Factor, Model, VARIABLE_NAMES};
 pub use validation::{IsingValidation, MatrixValidation, TensorValidation};

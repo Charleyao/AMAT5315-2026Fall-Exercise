@@ -1,0 +1,221 @@
+{
+  "schema": "infer-week9-part3-verify-v1",
+  "case": "random",
+  "order_file": "runs/random/order.json",
+  "complexity_file": "runs/random/complexity.json",
+  "method": "random",
+  "seed": 42,
+  "recount": {
+    "work": 296,
+    "largest_tensor_size": 64,
+    "largest_tensor": {
+      "kind": "intermediate",
+      "id": 16,
+      "labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "size": 64
+    },
+    "largest_intermediate_size": 64,
+    "largest_intermediate": {
+      "step": 6,
+      "labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "size": 64
+    },
+    "per_step_costs": [
+      16,
+      16,
+      16,
+      8,
+      16,
+      64,
+      64,
+      64,
+      32
+    ],
+    "per_step_retained_labels": [
+      [
+        0,
+        1,
+        2,
+        3
+      ],
+      [
+        0,
+        4,
+        5,
+        7
+      ],
+      [
+        1,
+        3,
+        5,
+        7
+      ],
+      [
+        0,
+        5
+      ],
+      [
+        0,
+        2,
+        4,
+        5
+      ],
+      [
+        0,
+        1,
+        3,
+        4,
+        5
+      ],
+      [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      [
+        0,
+        1,
+        3,
+        4,
+        5
+      ],
+      []
+    ]
+  },
+  "stored": {
+    "work": 296,
+    "largest_tensor_size": 64,
+    "largest_tensor": {
+      "id": 16,
+      "kind": "intermediate",
+      "label_names": [
+        "A",
+        "T",
+        "S",
+        "L",
+        "B",
+        "E"
+      ],
+      "labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "size": 64,
+      "step": 6
+    },
+    "largest_intermediate": {
+      "id": 16,
+      "kind": "intermediate",
+      "label_names": [
+        "A",
+        "T",
+        "S",
+        "L",
+        "B",
+        "E"
+      ],
+      "labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "size": 64,
+      "step": 6
+    }
+  },
+  "step_checks": [
+    {
+      "step": 0,
+      "cost_match": true,
+      "output_size_match": true,
+      "retained_labels_match": true
+    },
+    {
+      "step": 1,
+      "cost_match": true,
+      "output_size_match": true,
+      "retained_labels_match": true
+    },
+    {
+      "step": 2,
+      "cost_match": true,
+      "output_size_match": true,
+      "retained_labels_match": true
+    },
+    {
+      "step": 3,
+      "cost_match": true,
+      "output_size_match": true,
+      "retained_labels_match": true
+    },
+    {
+      "step": 4,
+      "cost_match": true,
+      "output_size_match": true,
+      "retained_labels_match": true
+    },
+    {
+      "step": 5,
+      "cost_match": true,
+      "output_size_match": true,
+      "retained_labels_match": true
+    },
+    {
+      "step": 6,
+      "cost_match": true,
+      "output_size_match": true,
+      "retained_labels_match": true
+    },
+    {
+      "step": 7,
+      "cost_match": true,
+      "output_size_match": true,
+      "retained_labels_match": true
+    },
+    {
+      "step": 8,
+      "cost_match": true,
+      "output_size_match": true,
+      "retained_labels_match": true
+    }
+  ],
+  "matches_stored_complexity": true,
+  "evidence_checks": {
+    "planned_evidence_mass": 0.004501375,
+    "reference_evidence_mass": 0.004501375000000001,
+    "enumeration_evidence_mass": 0.004501374999999999,
+    "reference_target": 0.004501375,
+    "relative_error_vs_target": 0.0,
+    "relative_error_vs_enumeration": 1.9268817594366247e-16,
+    "relative_error_vs_reference": 1.926881759436624e-16,
+    "reference_relative_error": 1.9268817594366245e-16,
+    "passed": true
+  },
+  "analysis_checks": {},
+  "replay_checks": {},
+  "passed": true
+}

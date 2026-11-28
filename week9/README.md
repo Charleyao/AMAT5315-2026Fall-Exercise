@@ -1,7 +1,8 @@
-# Week 9 — Part 2: Exact Inference by Tensor Contraction
+# Week 9 — Parts 2–3: Exact Inference and Contraction Planning
 
-Status: **Part 2 complete — every required check PASS**. Part 1 and Parts 3–4
-were not started.
+Status: **Part 2 complete — every required check PASS. Part 3 complete — every
+required check PASS.** Part 1, Part 4, belief propagation and Promedus_14 were
+not started. Part 2 results are preserved and unchanged by the Part 3 work.
 
 This exercise parses the ASIA network from `asia.uai`, builds its factors as
 tenferro tensors, contracts them on the CPU with `tenferro-einsum`, and checks
@@ -15,6 +16,7 @@ the independent oracle.
 |---|---|
 | Rust | **1.96.0** (`cargo +1.96.0`, `rustc +1.96.0`) |
 | Tensor stack | `tenferro-tensor` **0.12.0**, `tenferro-cpu` **0.12.0**, `tenferro-einsum` **0.12.0** |
+| Contraction-order optimizer | `omeco` **0.2.6** (`GreedyMethod`) |
 | Precision | `f64` |
 | Backend | serial CPU (`CpuEngine::serial()`), **no GPU**, **no autodiff** |
 | Python | CPython **3.14.4** |
@@ -22,9 +24,9 @@ the independent oracle.
 | Matplotlib | **3.11.2** |
 | Package manager | `uv` **0.13.0** |
 
-`Cargo.toml` pins the tenferro crates to `=0.12.0`, sets `rust-version = "1.96"`,
-and keeps the einsum crate at its default features (which exclude
-`autodiff`, `cuda` and the GPU crates).
+`Cargo.toml` pins the tenferro crates and `omeco` to exact versions, sets
+`rust-version = "1.96"`, and keeps the einsum crate at its default features
+(which exclude `autodiff`, `cuda` and the GPU crates).
 
 ## Data and model
 
@@ -211,8 +213,10 @@ UAI factors, evidence factors, observed variables and the open query.
 | `evidence/joint.png` | T,L joint, product of marginals, and dependence |
 | `runs/prior.txt`, `runs/AD.txt`, `runs/ADX.txt` | captured stdout of the three installed `infer` runs |
 
-`artifacts/` is excluded from Git by the repository `.gitignore`; the files are
-present locally after the reproduction commands above.
+`artifacts/` is ignored by default; the five small required Part 2 result
+JSONs were explicitly committed. Part 3 `order.json`, `complexity.json` and
+`verify.json` files under `runs/` are tracked; scratch console/text logs remain
+ignored.
 
 ## Source files
 
@@ -224,20 +228,213 @@ present locally after the reproduction commands above.
 | `src/validation.rs` | Matrix \(AB\), \(\operatorname{tr}(AB)\) and three-spin Ising ring via tenferro |
 | `src/report.rs` | `run.json` schema and stdout report |
 | `src/case.rs` | prior / AD / ADX evidence definitions |
-| `src/main.rs` | CLI (`--model`, `--evidence`, `--out`) |
+| `src/main.rs` | CLI (`--model`, `--evidence`, `--out`, plus Part 3 ordering modes) |
+| `src/plan.rs` | Contraction planning, retention, serialization, independent cost analysis |
+| `src/plan_exec.rs` | Replay of saved plans with tenferro CPU einsum |
 | `tests/part2.rs` | Parser, axis-order, enumeration-vs-contraction and validation tests |
+| `tests/part3.rs` | Random/greedy planning, retention, replay, analysis and CLI-rule tests |
 | `scripts/validate_numpy.py` | Independent NumPy oracle and `< 1e-12` enforcement |
 | `scripts/plot_evidence.py` | `posteriors.png` and `joint.png` |
 | `scripts/plot_graph.py` | AD tensor-network `graphs.svg` |
-| `scripts/run_all.sh` | Full reproduction sequence |
+| `scripts/plot_orders.py` | Saved random/greedy trees and complexity comparison (`orders.png`) |
+| `scripts/run_all.sh` | Part 2 reproduction sequence |
+| `scripts/run_part3.sh` | Part 3 reproduction sequence |
+
+# Week 9 — Part 3: Make Exact Contraction Cheaper
+
+## What was added
+
+Part 3 keeps the Part 2 binary path intact and adds scalar-query contraction
+planning. The new CLI arguments are appended to `infer.design.toml`:
+
+- `--order [random|greedy]`, with `--seed N` required only for `random`;
+- `--plan <order.json>` to replay a saved plan;
+- `--analyze <order.json>` to recount a saved plan without contraction.
+
+`--order`, `--plan` and `--analyze` are mutually exclusive. `--seed` is rejected
+outside `--order random`. With no ordering argument, the Part 2 full-inference
+path runs exactly as before.
+
+## Implementation
+
+| Path | Role |
+|---|---|
+| `src/plan.rs` | Label-only planning, retention rule, plan JSON, independent complexity analysis. No tenferro imports. |
+| `src/plan_exec.rs` | Numerical replay of saved steps with tenferro CPU `EinsumOps`. |
+| `src/uai.rs` | Shared `factors_with_evidence` moved here so planning does not depend on the tensor layer. |
+| `src/main.rs` | Mutually exclusive CLI modes and Part 2 regression path. |
+
+Planning inputs are the 8 original factors plus one delta factor per
+observation. For AD, the scalar query therefore has 10 inputs and 9 pairwise
+steps.
+
+- **Random:** a SplitMix64 PRNG seeded by `--seed` chooses a uniformly random
+  pair at each step. Equal seeds reproduce the same tree.
+- **Greedy:** `omeco::optimize_code` with the actual
+  `omeco::GreedyMethod::default()` supplies the binary contraction tree.
+- **Retention:** when two tensors are contracted, a label is retained only if
+  it appears in a tensor that is still active or in the final output. Retained
+  labels are stored in canonical variable-ID order. This is the assignment's
+  retention rule.
+- **Important omeco detail:** omeco's nested-einsum output labels are not always
+  minimal (they may keep labels occurring on only one side). We preserve
+  omeco's optimized tree/pairings but recompute every intermediate's retained
+  labels with the assignment rule. This keeps the comparison honest and avoids
+  inflating intermediate tensors.
+- **Work:** sum over steps of the product of dimensions in the union of the
+  two input-label sets.
+- **Largest tensor:** maximum entry count over all inputs and all intermediate
+  outputs. The largest intermediate is reported separately.
+
+`order.json` stores method, seed, input labels, every step's left/right/union/
+retained/contracted labels, costs, output sizes, the root ID, the tree implied
+by the steps, the complexity summary and numerical checks. `complexity.json`
+stores the same per-step recount data, the largest tensor and largest
+intermediate, plus analysis metadata.
+
+`--analyze` loads only the plan JSON. It calls `src/plan.rs`; it never constructs
+a tensor and never calls tenferro. Its metadata records
+`performed_without_contraction: true` and compares the independent recount with
+the saved costs. `--plan` loads the same JSON and executes each saved step with
+real tenferro CPU einsum contractions.
+
+## Required experiments
+
+```sh
+cargo +1.96.0 install --locked --path .
+
+infer --model asia.uai --evidence AD --order random --seed 42 --out runs/random
+infer --model asia.uai --evidence AD --order greedy --out runs/greedy
+infer --model asia.uai --evidence AD --analyze runs/random/order.json --out runs/analysis
+infer --model asia.uai --evidence AD --plan runs/greedy/order.json --out runs/replay
+```
+
+## Actual results
+
+All masses are for the AD scalar evidence query.
+
+| Method | Work | Largest tensor | Largest intermediate | Planned evidence mass | Rel. error vs enumeration | Rel. error vs Part 2 reference |
+|---|---:|---|---|---:|---:|---:|
+| random, seed 42 | **296** | **64** entries, intermediate `s6`, labels A,T,S,L,B,E | **64** entries, `s6`, labels A,T,S,L,B,E | 0.004501375 | **1.927e-16** | **1.927e-16** |
+| greedy, omeco | **52** | **8** entries, input `F5`, labels T,L,E | **4** entries, `s0`, labels S,B | 0.004501375 | **3.854e-16** | **0.0** |
+
+Complexity comparison:
+
+| Quantity | Random | Greedy | Greedy relative to random |
+|---|---:|---:|---:|
+| Work | 296 | **52** | **17.57%** (82.43% less) |
+| Largest tensor | 64 | **8** | **12.5%** (87.5% smaller) |
+| Largest intermediate | 64 | **4** | **6.25%** (93.75% smaller) |
+
+Per-step costs:
+
+```text
+random: [16, 16, 16, 8, 16, 64, 64, 64, 32]   sum = 296
+greedy: [ 4,  8,  2, 4,  8,  8,  8,  8,  2]   sum =  52
+```
+
+Independent enumeration gives
+`0.004501374999999999`; the Part 2 one-shot tenferro reference gives
+`0.004501375000000001`.
+
+## Analysis and replay checks
+
+`--analyze runs/random/order.json`:
+
+- `performed_without_contraction: true`
+- recounted work **296** vs saved **296**
+- recounted largest tensor **64** vs saved **64**
+- retained labels match: **true**
+- step count match: **true**
+
+`--plan runs/greedy/order.json`:
+
+- replayed evidence mass **0.004501375000000001**
+- replay matches saved plan: **true**
+- replay matches Part 2 reference: **true**
+- replay work **52**, largest tensor **8**, largest intermediate **4**
+
+The independent enumeration/contraction threshold is `< 1e-10`; the maximum
+measured relative evidence-mass error in Part 3 is **3.854e-16**.
+
+## Evidence figure
+
+`evidence/orders.png` shows:
+
+- the actual saved random tree with every node's retained labels and size;
+- the actual saved greedy tree with every node's retained labels and size;
+- gold highlighting on each tree's largest intermediate;
+- a work comparison bar chart (296 vs 52);
+- a largest-tensor/largest-intermediate comparison (64/64 vs 8/4).
+
+## Part 3 files
+
+| Path | Purpose |
+|---|---|
+| `src/plan.rs` | Planning, retention, plan JSON, cost recount and analysis |
+| `src/plan_exec.rs` | Tenferro execution of saved plans |
+| `tests/part3.rs` | 7 Part 3 tests, including CLI mutual-exclusion rules |
+| `scripts/plot_orders.py` | `evidence/orders.png` |
+| `scripts/verify_orders.py` | Independent Python recount and evidence/replay checks |
+| `scripts/run_part3.sh` | Full Part 3 reproduction sequence |
+| `runs/random/order.json` | Saved random plan, seed 42 |
+| `runs/random/complexity.json` | Random per-step costs and largest tensors |
+| `runs/random/verify.json` | Independent Python recount/evidence check for random |
+| `runs/greedy/order.json` | Saved omeco greedy plan |
+| `runs/greedy/complexity.json` | Greedy per-step costs and largest tensors |
+| `runs/greedy/verify.json` | Independent Python recount/evidence check for greedy |
+| `runs/analysis/order.json` | Analysis copy with `performed_without_contraction: true` |
+| `runs/analysis/complexity.json` | Independent recount of the random plan |
+| `runs/analysis/verify.json` | Verification of the analysis mode |
+| `runs/replay/order.json` | Replay result and metadata |
+| `runs/replay/complexity.json` | Replayed plan complexity |
+| `runs/replay/verify.json` | Verification that replay matches the saved result |
+| `evidence/orders.png` | Saved trees, retained labels, sizes and cost comparison |
+
+## Reproduce Part 3
+
+```sh
+cd week9
+bash scripts/run_part3.sh
+```
+
+Or run the four `infer` commands above, then:
+
+```sh
+uv sync
+uv run python scripts/plot_orders.py
+uv run python scripts/verify_orders.py
+cargo +1.96.0 test --release   # 13 tests: 6 Part 2 + 7 Part 3
+```
+
+## Limitations
+
+- Part 3 plans the **scalar evidence query** only. The default no-ordering path
+  remains the Part 2 full inference over all marginals and T,L joint.
+- The random planner is a uniform random-pair baseline, not an optimizer.
+- omeco's tree is used, but its nested output labels are recomputed because
+  they are not always minimal. Work and tensor sizes therefore follow the
+  assignment's retention/cost definitions, not omeco's own complexity report.
+- No slicing, GPU execution or autodiff is used; all tensor execution is serial
+  CPU `f64`.
+- A saved plan is tied to its model path, evidence case and 10-input factor
+  ordering. The CLI rejects a plan whose model path or evidence case does not
+  match the current request.
+- `--order` without a method defaults to greedy. `--seed` is valid only with
+  `--order random`.
+- omeco's `GreedyMethod` uses hash-map iteration internally, so fresh greedy
+  runs can choose different equal-cost pairings. The saved `runs/greedy` plan is
+  one actual omeco result; replay and analysis of that saved plan are
+  deterministic. The reported work (52) and tree belong to that saved plan.
 
 ## Reproduce everything
 
 ```sh
 cd week9
-bash scripts/run_all.sh
+bash scripts/run_all.sh       # Part 2: infer runs, NumPy check, Part 2 figures, tests
+bash scripts/run_part3.sh     # Part 3: order/analyze/replay, orders.png, tests
 ```
 
-Or follow the individual commands in the **Commands** section. The full Rust
-test suite currently has **6 passing tests**, and the NumPy validation prints
-`result: PASS`.
+Or follow the individual commands in the **Commands** and **Required
+experiments** sections. The full Rust test suite currently has **13 passing
+tests** (6 Part 2 + 7 Part 3), and the NumPy validation prints `result: PASS`.

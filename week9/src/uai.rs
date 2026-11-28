@@ -90,6 +90,42 @@ impl Factor {
     }
 }
 
+/// Return the original factors plus one delta factor per observation.
+///
+/// Evidence is applied as a factor rather than by mutating the original
+/// potentials, so the parsed model values are never changed.
+///
+/// # Errors
+/// Rejects out-of-range variables, duplicate observations and bad states.
+pub fn factors_with_evidence(
+    model: &Model,
+    evidence: &[(usize, usize)],
+) -> Result<Vec<Factor>, String> {
+    let mut factors = model.factors.clone();
+    let mut seen = vec![false; model.num_vars()];
+    for &(variable, state) in evidence {
+        model.check_variable(variable)?;
+        if state >= model.dims[variable] {
+            return Err(format!(
+                "observation {variable}={state} is invalid for cardinality {}",
+                model.dims[variable]
+            ));
+        }
+        if seen[variable] {
+            return Err(format!("variable {variable} is observed more than once"));
+        }
+        seen[variable] = true;
+
+        let mut values = vec![0.0; model.dims[variable]];
+        values[state] = 1.0;
+        factors.push(Factor {
+            vars: vec![variable],
+            values,
+        });
+    }
+    Ok(factors)
+}
+
 /// The UAI model.
 #[derive(Debug, Clone)]
 pub struct Model {

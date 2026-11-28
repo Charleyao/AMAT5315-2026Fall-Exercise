@@ -1,8 +1,13 @@
-# Python environment and generated files stay out of Git.
+# Python environment, caches and build outputs stay out of Git.
 .venv/
 __pycache__/
 *.pyc
 .pytest_cache/
 target/
 artifacts/
-runs/
+
+# Part 3 requires the saved plans and verification JSONs under runs/.
+# Scratch console logs and Part 2 text logs stay out of Git.
+runs/*.txt
+runs/run_all.log
+runs/*/console.txt

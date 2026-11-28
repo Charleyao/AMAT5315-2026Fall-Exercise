@@ -19,41 +19,7 @@ pub struct ContractionResult {
     pub joint_t_l: Vec<Vec<f64>>,
 }
 
-/// Return the original factors plus one delta factor per observation.
-///
-/// Evidence is applied as a factor rather than by mutating the original
-/// potentials, so the parsed model values are never changed.
-///
-/// # Errors
-/// Rejects out-of-range variables, duplicate observations and bad states.
-pub fn factors_with_evidence(
-    model: &Model,
-    evidence: &[(usize, usize)],
-) -> Result<Vec<Factor>, String> {
-    let mut factors = model.factors.clone();
-    let mut seen = vec![false; model.num_vars()];
-    for &(variable, state) in evidence {
-        model.check_variable(variable)?;
-        if state >= model.dims[variable] {
-            return Err(format!(
-                "observation {variable}={state} is invalid for cardinality {}",
-                model.dims[variable]
-            ));
-        }
-        if seen[variable] {
-            return Err(format!("variable {variable} is observed more than once"));
-        }
-        seen[variable] = true;
-
-        let mut values = vec![0.0; model.dims[variable]];
-        values[state] = 1.0;
-        factors.push(Factor {
-            vars: vec![variable],
-            values,
-        });
-    }
-    Ok(factors)
-}
+pub use crate::uai::factors_with_evidence;
 
 /// Build and contract the tensor network with `output_vars` left open.
 ///
@@ -93,6 +59,28 @@ pub fn contract(
     refs.as_slice()
         .einsum(&equation, engine)
         .map_err(|error| format!("einsum {equation} failed: {error}"))
+}
+
+/// Contract only the scalar evidence mass with one n-ary tenferro einsum.
+///
+/// This is the Part 2 reference contraction used by Part 3 plan replay checks.
+///
+/// # Errors
+/// Propagates parser/contraction errors.
+pub fn scalar_evidence(model: &Model, evidence: &[(usize, usize)]) -> Result<f64, String> {
+    let factors = factors_with_evidence(model, evidence)?;
+    let mut engine = CpuEngine::serial();
+    let tensor = contract(model, &factors, &[], &mut engine)?;
+    let data = tensor
+        .as_slice::<f64>()
+        .map_err(|error| format!("scalar evidence tensor was not f64: {error}"))?;
+    if data.len() != 1 {
+        return Err(format!(
+            "scalar evidence contraction returned shape {:?}",
+            tensor.shape()
+        ));
+    }
+    Ok(data[0])
 }
 
 /// Contract evidence mass, all node marginals and the T,L joint.

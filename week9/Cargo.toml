@@ -9,3 +9,5 @@ serde_json = "1"
 tenferro-cpu = "=0.12.0"
 tenferro-einsum = { version = "=0.12.0", default-features = false }
 tenferro-tensor = "=0.12.0"
+omeco = "=0.2.6"
+serde = { version = "1", features = ["derive"] }

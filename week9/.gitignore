@@ -1,0 +1,8 @@
+# Python environment and generated files stay out of Git.
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+target/
+artifacts/
+runs/

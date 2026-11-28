@@ -1,0 +1,82 @@
+{
+  "description": "Independent NumPy reference for the Part 2 tensor checks",
+  "numpy_version": "2.5.5",
+  "matrix": {
+    "a_row_major": [
+      [
+        1.0,
+        2.0
+      ],
+      [
+        3.0,
+        4.0
+      ]
+    ],
+    "b_row_major": [
+      [
+        2.0,
+        0.0
+      ],
+      [
+        1.0,
+        2.0
+      ]
+    ],
+    "ab_row_major": [
+      [
+        4.0,
+        4.0
+      ],
+      [
+        10.0,
+        8.0
+      ]
+    ],
+    "trace_ab": 12.0,
+    "trace_ab_via_einsum": 12.0,
+    "rust_ab_row_major": [
+      [
+        4.0,
+        4.0
+      ],
+      [
+        10.0,
+        8.0
+      ]
+    ],
+    "rust_trace_ab": 12.0,
+    "max_abs_error_ab": 0.0,
+    "abs_error_trace_ab": 0.0,
+    "abs_error_trace_einsum_vs_matmul": 0.0
+  },
+  "ising_ring": {
+    "numpy": {
+      "beta": 0.5,
+      "j": 1.0,
+      "spins": 3,
+      "partition_function": 12.602562098951928,
+      "free_energy": -5.0678002689461525,
+      "nearest_neighbor_correlation": 0.6149794589701252,
+      "magnetization": 0.0
+    },
+    "rust": {
+      "beta": 0.5,
+      "free_energy": -5.067800268946153,
+      "j": 1.0,
+      "magnetization": 0.0,
+      "nearest_neighbor_correlation": 0.6149794589701251,
+      "partition_function": 12.602562098951932,
+      "spins": 3
+    },
+    "abs_errors": {
+      "partition_function": 3.552713678800501e-15,
+      "free_energy": 8.881784197001252e-16,
+      "nearest_neighbor_correlation": 1.1102230246251565e-16,
+      "magnetization": 0.0
+    }
+  },
+  "threshold": 1e-12,
+  "max_abs_error": 3.552713678800501e-15,
+  "passed": true,
+  "rust_values_source": "artifacts/validation.json"
+}

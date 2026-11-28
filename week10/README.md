@@ -88,3 +88,48 @@ Verified on the machine that produced the data: matrix mean ≈ -0.0037, std ≈
 0.9998; largest singular value ≈ 45.72, smallest ≈ 1.62e-3; rank-512
 reconstruction matches the matrix to relative Frobenius error ≈ 8.8e-15, and
 every reconstruction matches NumPy's truncated SVD to within ~1e-13.
+
+## Independent verification & figure
+
+`verify.py` re-derives everything from the saved files only — it never
+regenerates the random matrix. It
+
+1. recomputes the relative Frobenius error of each saved reconstruction,
+2. computes the discarded-spectrum prediction for every integer rank 1..512,
+3. checks the two agree within 1e-8 at the five saved ranks,
+4. checks the full-rank reconstruction error is below 1e-8, and
+5. finds the minimum rank meeting the 10% error threshold and its two-factor
+   storage ratio.
+
+```sh
+cd week10
+../week6/.venv/bin/python verify.py   # any Python with numpy + matplotlib works
+```
+
+Outputs (both Git-ignored):
+
+| File | Contents |
+|---|---|
+| `runs/svd/verification.json` | measured/predicted errors, checks, minimum rank, storage ratio |
+| `runs/svd/discarded_spectrum_error.csv` | predicted relative error for ranks 1..512 |
+| `artifacts/svd.png` | (a) singular spectrum; (b) error vs retained rank with prediction, measured points, rank-256 storage break-even, 10% threshold, and minimum qualifying rank |
+
+### Results
+
+| Retained rank k | Measured rel. Frobenius error | Predicted (discarded spectrum) |
+|---|---|---|
+| 16 | 0.941708 | 0.941708 |
+| 64 | 0.788669 | 0.788669 |
+| 128 | 0.612647 | 0.612647 |
+| 256 | 0.323842 | 0.323842 |
+| 512 | 8.85e-15 | 0 |
+
+- Max |measured − predicted| = 8.8e-15 < 1e-8 at all five saved ranks.
+- Full-rank (512) measured error = 8.85e-15 < 1e-8.
+- Minimum rank with relative error ≤ 10%: **k = 394** (predicted error ≈ 0.0996).
+- Two-factor storage at k = 394: `2·512·394 / 512² ≈ 1.539` of the original.
+
+**Conclusion:** at 10% relative error, truncated SVD does **not** save storage.
+The minimum qualifying rank (394) sits above the rank-256 break-even point, so
+storing the two factors `U` and `V` costs ≈1.54× the original matrix storage.
+Storage savings only occur below rank 256, where the error is > 32.4%.

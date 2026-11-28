@@ -15,6 +15,12 @@ use std::time::Instant;
 
 use serde::Serialize;
 
+pub mod model;
+pub mod modes;
+pub mod planner;
+pub mod rng;
+pub mod tensor;
+
 /// Version of the `run.json` evidence schema written by this crate.
 pub const SCHEMA_VERSION: u32 = 1;
 
@@ -115,12 +121,30 @@ pub struct CircuitEvidence {
     pub runtime_ms: f64,
 }
 
+/// A metric value in the stdout table.
+#[derive(Debug, Clone)]
+pub enum MetricValue {
+    Float(f64),
+    Int(i128),
+    Text(String),
+}
+
+impl MetricValue {
+    fn format(&self) -> String {
+        match self {
+            MetricValue::Float(value) => format_value(*value),
+            MetricValue::Int(value) => value.to_string(),
+            MetricValue::Text(value) => value.clone(),
+        }
+    }
+}
+
 /// One row of the stdout table.
 #[derive(Debug, Clone)]
 pub struct TableRow {
     pub mode: String,
     pub metric: String,
-    pub value: f64,
+    pub value: MetricValue,
     pub runtime_ms: f64,
 }
 
@@ -294,7 +318,7 @@ pub fn gate_evidence(gate: Gate) -> (GateEvidence, Vec<TableRow>) {
         rows.push(TableRow {
             mode: MODE_GADGETS.to_string(),
             metric: metric_name(gate.name(), &bits),
-            value: energy,
+            value: MetricValue::Float(energy),
             runtime_ms: elapsed,
         });
         states.push(StateRecord {
@@ -333,7 +357,7 @@ pub fn circuit_evidence() -> (CircuitEvidence, Vec<TableRow>) {
         rows.push(TableRow {
             mode: MODE_GADGETS.to_string(),
             metric: metric_name("CIRCUIT", &bits),
-            value: energy,
+            value: MetricValue::Float(energy),
             runtime_ms: elapsed,
         });
         states.push(StateRecord {
@@ -416,7 +440,7 @@ pub fn format_table(rows: &[TableRow]) -> String {
             "{}\t{}\t{}\t{:.6}",
             row.mode,
             row.metric,
-            format_value(row.value),
+            row.value.format(),
             row.runtime_ms
         );
     }

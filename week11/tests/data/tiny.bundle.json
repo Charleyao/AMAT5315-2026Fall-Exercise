@@ -1,0 +1,22 @@
+{
+  "path": [
+    { "name": "SpinGlass", "variant": {} }
+  ],
+  "source": {
+    "type": "SpinGlass",
+    "variant": {},
+    "data": { "graph": { "num_vertices": 3, "edges": [[0, 1], [1, 2]] }, "couplings": [1, -2], "fields": [0, 1, -1] }
+  },
+  "target": {
+    "type": "SpinGlass",
+    "variant": { "graph": "SimpleGraph", "weight": "i32" },
+    "data": {
+      "graph": {
+        "num_vertices": 3,
+        "edges": [[0, 1], [1, 2]]
+      },
+      "couplings": [1, -2],
+      "fields": [0, 1, -1]
+    }
+  }
+}

@@ -1,6 +1,6 @@
 //! End-to-end tests for the `tnsample --mode gadgets` CLI.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -14,7 +14,7 @@ fn temp_out(tag: &str) -> PathBuf {
     std::env::temp_dir().join(format!("tnsample-{tag}-{}-{nanos}", std::process::id()))
 }
 
-fn run_gadgets(out: &PathBuf) -> std::process::Output {
+fn run_gadgets(out: &Path) -> std::process::Output {
     Command::new(env!("CARGO_BIN_EXE_tnsample"))
         .args([
             "--mode",

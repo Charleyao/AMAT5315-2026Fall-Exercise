@@ -28,3 +28,38 @@ stdout = "one tab-separated table with a header: mode, metric, value, runtime_ms
 Save the schema version, mode, seed, run parameters and summary numbers, with
 the full-precision evidence needed to recompute them.
 """
+
+[args.magnet]
+l = "side length L of an open square lattice (spins +1/-1); default absent"
+p-af = "each bond is J = -1 with this probability, else +1; fixed by L and seed"
+beta = "inverse temperature 1/T, for H = -sum_bonds J_ij s_i s_j on the lattice"
+input = "SpinGlass bundle written by pred reduce; default absent"
+order = "omeco planner, greedy or treesa; default treesa"
+samples = "number of independent draws in sample mode"
+
+[args.plan]
+mode = """
+plan: optimize a contraction tree with omeco (--order greedy or treesa) without
+contracting tensors. Report the number of variables, time complexity tc (log2
+operations) and space complexity sc (log2 largest intermediate tensor entries).
+"""
+
+[args.count]
+mode = """
+count: contract a network exactly, in an order planned by omeco. Report sc and tc.
+With a SpinGlass bundle (--input) or an open lattice (--l, --p-af): report log Z
+at --beta from rescaled tensors and their accumulated log scales, and report
+the lowest energy with its number of states from a min-plus contraction on
+(energy, count) pairs. pred writes a bundle's energy as
++sum J_ij s_i s_j + sum h_i s_i, the opposite sign convention to [args.magnet].
+"""
+
+[args.sample]
+mode = """
+sample: conditional sampling from one stored contraction, for the inputs of count.
+Contract once along the planned tree and store every intermediate tensor.
+For each sample, walk the tree from the root down. At each node, draw the indices
+that node summed, with weights given by the product of its two children at the
+values already drawn.
+Record every sample, and its energy for magnets.
+"""

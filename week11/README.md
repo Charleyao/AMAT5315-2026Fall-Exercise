@@ -1,159 +1,211 @@
 # Week 11 — `tnsample` (Rust)
 
 `tnsample` encodes hard problems as magnets and tensor networks. The frozen
-interface is [`tnsample.design.toml`](tnsample.design.toml); this week implements
-**`--mode gadgets`** only.
+interface is [`tnsample.design.toml`](tnsample.design.toml). Four modes are
+implemented:
 
-In `gadgets` mode the tool takes the gate energy functions from the design file,
-maps each bit to an Ising spin
-
-```
-s = 2x - 1        (x = 0 -> s = -1, x = 1 -> s = +1)
-```
-
-and enumerates every state of every gate. For `XOR` the energy is minimized over
-the helper spin `w`, exactly as the design file requires. It also enumerates the
-16 states of the sample circuit
-
-```
-AND(a,b,t) + NOT(t,out) + SET1(out)
-```
-
-and reports each state's energy.
+| Mode | Purpose |
+|---|---|
+| `gadgets` | enumerate every truth-table state of the gate energy gadgets |
+| `plan` | optimize a contraction tree with `omeco`; report `tc` and `sc` |
+| `count` | exact `log Z` and exact min-plus ground-state energy/degeneracy |
+| `sample` | stored-tree conditional (Boltzmann) sampling |
 
 ## Contract
 
 ```
-tnsample --mode gadgets --seed 2026 --out runs/gadgets
+tnsample --mode <gadgets|plan|count|sample> --seed <SEED> --out <DIR> [mode args]
 ```
 
-`--mode`, `--seed` and `--out` are all **required**; there are no unstated
-defaults. Only `--mode gadgets` is supported, and any other mode exits with a
-non-zero status. `--seed` is recorded with the run. The gadgets enumeration is
-deterministic and uses no random numbers, so the seed does not change the
-results — it is kept because the design file makes it part of every run record.
+`--mode`, `--seed` and `--out` are always required; there are no unstated
+defaults. Magnet modes (`plan`, `count`, `sample`) need exactly one network:
 
-## Build and run
+* `--l L --p-af P` — an open `L x L` square lattice; or
+* `--input FILE` — a `pred` SpinGlass bundle.
+
+`--beta` is required for `count` and `sample`; `--samples` is required for
+`sample`. `--order greedy|treesa` selects the `omeco` planner and defaults to
+`treesa`. `gadgets` takes none of the magnet arguments.
+
+## Build and test
 
 ```sh
 cd week11
+cargo test -j 1 --offline
+```
+
+46 tests pass (36 library tests, 3 gadgets CLI tests, 7 magnet CLI tests).
+The build jobs are limited to one with `-j 1`.
+
+## Gadgets mode
+
+```sh
 cargo run --release -- --mode gadgets --seed 2026 --out runs/gadgets
 ```
 
-(Add `--offline` to `cargo` if the registry is not reachable; the needed crates
-are already cached.)
+Bits map to spins `s = 2x - 1`. Every state of `AND`, `OR`, `NOT`, `COPY`,
+`SET0`, `SET1`, `XOR` is enumerated (XOR minimized over its helper spin `w`),
+and all 16 states of `AND(a,b,t)+NOT(t,out)+SET1(out)` are reported. The stdout
+table has the header `mode metric value runtime_ms` and 52 rows.
 
-This prints the TSV table to stdout and writes `runs/gadgets/run.json`.
+Verified ground states: `AND`/`OR` energy -3 (4 rows each), `NOT`/`COPY` -1
+(2 rows each), `SET0`/`SET1` -1 (1 row each), `XOR` -4 (4 rows), and the
+circuit -5 at `(0,0,0,1)`, `(0,1,0,1)`, `(1,0,0,1)`.
 
-## stdout
+## Magnet models
 
-One tab-separated table with the header from the design file:
+### Energy conventions
+
+Spins are `s in {+1,-1}` and tensor index `0` is `s=-1`, index `1` is `s=+1`
+(the same map as gadgets). Boltzmann weight is `exp(-beta * E)`.
+
+| Input | Energy `E` | Notes |
+|---|---|---|
+| Lattice | `H = -sum_bonds J_ij s_i s_j` | stored coupling is `-J_ij` |
+| Bundle | `E = +sum_edges J_ij s_i s_j + sum_i h_i s_i` | `pred` convention |
+
+On the lattice each bond is `J = -1` with probability `--p-af`, otherwise
+`J = +1`. Bonds are visited row-major (all horizontal, then all vertical); the
+draws come from a self-contained SplitMix64 stream seeded by `--seed`, so the
+bond signs are fixed by `(L, p-af, seed)`. On the bundle the edges are
+normalized to `u < v`; couplings and fields are read from
+`target.data.{graph,couplings,fields}`.
+
+### Tensor network
+
+One two-leg tensor is created per bond,
+`f(s_u,s_v) = exp(-beta * coupling * s_u * s_v)`, and one one-leg tensor per
+field, `f(s_i) = exp(-beta * h_i * s_i)`. Every lattice variable has a field
+tensor (with `h = 0`), so every variable occurs in the network. The network
+output is the empty (scalar) set of indices.
+
+### `plan`
+
+```sh
+cargo run --release -- --mode plan --seed 2026 --out runs/plan \
+  --l 3 --p-af 0.3 --order treesa
+cargo run --release -- --mode plan --seed 2026 --out runs/f15_plan \
+  --input runs/pred/factor_15.bundle.json --order treesa
+```
+
+`omeco` builds a binary contraction tree without contracting any tensor. stdout
+reports `num_vars`, `tc` (log2 FLOPs) and `sc` (log2 largest intermediate
+entries); `run.json` stores the complete tree (`output` and `summed` indices at
+every node), the input labels, and `tc/sc/rwc`.
+
+### `count`
+
+```sh
+cargo run --release -- --mode count --seed 2026 --out runs/count \
+  --l 3 --p-af 0.3 --beta 0.5 --order treesa
+cargo run --release -- --mode count --seed 2026 --out runs/f15_count \
+  --input runs/pred/factor_15.bundle.json --beta 0.5 --order treesa
+```
+
+Two exact contractions share the planned tree:
+
+1. **`log Z`.** Every input tensor and every intermediate is divided by its
+   largest absolute entry; the logarithms of those scales are accumulated. The
+   scalar root is normalized too, so `log Z` is the accumulated log scale sum.
+2. **Ground state.** A second contraction uses the `MinCount` min-plus
+   semiring on `(energy, count)` pairs: `add` keeps the smaller energy and adds
+   counts on ties, `mul` adds energies and multiplies counts. The scalar root
+   gives the lowest energy and the number of spin configurations attaining it.
+
+stdout reports `sc`, `tc`, `log_z`, `min_energy`, `min_energy_count`.
+
+### `sample`
+
+```sh
+cargo run --release -- --mode sample --seed 2026 --out runs/sample \
+  --l 2 --p-af 0.5 --beta 0.6 --samples 2000 --order treesa
+cargo run --release -- --mode sample --seed 2026 --out runs/f15_sample \
+  --input runs/pred/factor_15.bundle.json --beta 0.5 --samples 2000 --order treesa
+```
+
+The network is contracted once along the planned tree and **every intermediate
+tensor is stored** (normalized, with its log scale). For each draw the sampler
+walks down from the root. At a node whose output indices are already fixed by
+its ancestors, it forms the product of the two child tensors over the indices
+that node sums, draws that multi-index with probability proportional to the
+product, and recurses. At a leaf every index is fixed. The result is a full
+spin configuration; `run.json` records every `{spins, energy}` pair, and
+`log Z` from the same contraction.
+
+## Outputs
+
+Every mode prints one tab-separated table with the design header:
 
 ```
 mode	metric	value	runtime_ms
-gadgets	AND(0,0,0)	-3	0.000551
-...
-gadgets	CIRCUIT(1,1,1,1)	-3	0.000050
 ```
 
-- `mode` is `gadgets`.
-- `metric` names the gate/circuit and the exact bit assignment, e.g.
-  `AND(0,1,0)` or `CIRCUIT(1,0,0,1)`. Bits appear in the gate's variable order
-  (`a,b,z`; `a,z`; `z`; `a,b,t,out`).
-- `value` is the energy for that state. For `XOR` it is the minimum over `w`.
-- `runtime_ms` is the measured evaluation time for that row.
+and writes `<out>/run.json` with `schema_version`, `mode`, `seed`,
+`parameters`, `model` (full bond/field evidence), `network`, `plan`, and a
+`summary`. `count` additionally stores `log_z`, `log_scale_sum`,
+`root_normalized`, `min_energy`, `min_energy_count`; `sample` stores every
+sample and the energy summary. Counts that exceed `u64` are stored as decimal
+strings so no precision is lost.
 
-There are **52** data rows: 8 `AND` + 8 `OR` + 4 `NOT` + 4 `COPY` + 2 `SET0` +
-2 `SET1` + 8 `XOR` + 16 `CIRCUIT`.
+## Reproducibility and `omeco`
 
-## `<out>/run.json` evidence
+`omeco` 0.2.6 iterates randomized hash sets internally, so its planner can
+choose a different (equally valid) binary tree between processes. Consequences:
 
-The JSON document keeps full `f64` precision and everything needed to recompute
-the table independently:
+* `plan`, `count` and `sample` each plan their own tree, so their reported
+  `tc`/`sc` can differ slightly between runs.
+* `log Z`, `min_energy` and `min_energy_count` are properties of the model and
+  are invariant (verified to ~1e-15).
+* `--seed` fixes the lattice bonds and the sampling random stream. Given one
+  stored tree and a seed, repeated draws are identical; different seeds
+  diverge. The exact sample sequence across two separate processes may differ
+  because the tree may differ, while the sampled distribution does not.
 
-| Field | Meaning |
-|---|---|
-| `schema_version` | evidence schema version (`1`) |
-| `mode`, `seed` | mode string and the seed supplied on the command line |
-| `parameters` | `mode`, `seed`, `out` actually used |
-| `gates[]` | one entry per gate: `name`, `variables`, `formula`, `states[]`, `ground_state_energy`, `ground_state_count`, `runtime_ms` |
-| `gates[].states[]` | `bits` (the full assignment), `energy`, and for `XOR` `argmin_helper` = the `w` achieving the reported minimum |
-| `circuit` | `CIRCUIT` evidence: `variables`, `formula`, all 16 `states[]`, ground energy/count, runtime |
-| `summary` | gate/circuit state counts, table row count, circuit ground energy/count, total runtime |
+## Example bundle results
 
-Ground-state energies are exact small integers represented as `f64`.
+These were produced with `--beta 0.5 --order treesa` from the provided
+`runs/pred/` bundles. The tree varied between runs but the listed values did
+not.
 
-## Verified results
+| Bundle | `log Z` | lowest energy | number of states |
+|---|---:|---:|---:|
+| `factor_6` | 111.61409056062963 | -204 | 2 |
+| `factor_7` | 111.53305507913991 | -202 | 24 |
+| `factor_15` | 162.90793793211975 | -299 | 1 |
 
-All values below were re-derived independently in Python (`verify.py`) from the
-formulas in the design file, not from the Rust code.
-
-| Gate | Ground energy | Ground-state count | Satisfied assignments |
-|---|---:|---:|---|
-| `AND(a,b,z)` | -3 | 4 | `z = a & b` |
-| `OR(a,b,z)` | -3 | 4 | `z = a \| b` |
-| `NOT(a,z)` | -1 | 2 | `z = !a` |
-| `COPY(a,z)` | -1 | 2 | `z = a` |
-| `SET0(z)` | -1 | 1 | `z = 0` |
-| `SET1(z)` | -1 | 1 | `z = 1` |
-| `XOR(a,b,z,w)` | -4 | 4 | `z = a ^ b` (minimized over `w`) |
-| `CIRCUIT(a,b,t,out)` | -5 | 3 | `(0,0,0,1)`, `(0,1,0,1)`, `(1,0,0,1)` |
-
-For `AND`, the four satisfying rows `(0,0,0)`, `(0,1,0)`, `(1,0,0)`, `(1,1,1)`
-all have energy -3; violated rows have energy 1 or 9. `OR` is symmetric: the
-four satisfying rows have energy -3, violated rows 1 or 9.
-
-The circuit ground states are the assignments where `SET1` fixes `out = 1`,
-`NOT` then forces `t = 0`, and `AND` is satisfied with `a & b = 0`.
-
-## Tests
-
-```sh
-cd week11
-cargo test --offline
-```
-
-12 tests pass:
-
-- 9 unit tests: spin mapping, lexicographic enumeration, every gate's full
-  energy vector, XOR minimization over `w` (including `argmin_helper`), the
-  circuit's 16 energies and 3 ground states, summary consistency, and TSV shape.
-- 3 integration tests: end-to-end CLI run (table + `run.json`), required
-  arguments, and rejection of an unknown mode.
+For `factor_6` the degeneracy 2 matches the two ordered factorizations of 6
+into two 2-bit factors.
 
 ## Independent verification
 
 ```sh
 cd week11
 python3 verify.py runs/gadgets/run.json
+python3 verify_magnet.py runs/l3_plan/run.json
+python3 verify_magnet.py runs/l3_count/run.json
+python3 verify_magnet.py runs/f15_sample_treesa/run.json
 ```
 
-This re-evaluates every gate and circuit formula in Python and checks all
-energies, XOR helper minima, ground-state energies/counts, and the summary
-against the saved evidence.
+* `verify.py` re-derives every gadgets energy from the design formulas.
+* `verify_magnet.py` re-checks the serialized plan (valid binary tree, every
+  variable drawn once, recomputed `tc`/`sc`), brute-forces `log Z`, the ground
+  energy and its degeneracy for models with at most 22 variables, and recomputes
+  every saved sample energy from the model evidence.
 
-## Plot
-
-Two figures can be produced from the saved run. Both read only
-`runs/gadgets/run.json`.
+## Plots
 
 ```sh
 cd week11
 python plot_gadgets.py runs/gadgets/run.json artifacts/gadgets.png
 python plot_gates.py   runs/gadgets/run.json artifacts/gates.png
+python plot_samples.py runs/f15_sample_treesa/run.json artifacts/samples.png
 ```
 
-- `plot_gadgets.py` → `artifacts/gadgets.png`: one energy-landscape bar chart
-  per gate plus the circuit.
-- `plot_gates.py` → `artifacts/gates.png`: the two-panel summary. Panel (a)
-  shows every enumerated state of the seven gates (one column per gate); panel
-  (b) shows all 16 circuit states. A row is **valid** (teal) when its energy
-  equals the gate/circuit ground-state energy and **invalid** (orange)
-  otherwise; the legends give the valid/invalid counts, and panel (b) lists the
-  three satisfying circuit rows.
+`plot_samples.py` shows the sampled-energy histogram and the running mean
+energy. All figures read only the saved `run.json`.
 
 ## Git-ignored outputs
 
-`runs/` (raw evidence) and `artifacts/` (figures) are ignored by
-`week11/.gitignore`, together with Rust `target/`. They are reproduced by the
-commands above.
+`runs/` (raw evidence), `artifacts/` (figures) and Rust `target/` are ignored by
+`week11/.gitignore`. The small `tests/data/tiny.bundle.json` fixture is
+committed.

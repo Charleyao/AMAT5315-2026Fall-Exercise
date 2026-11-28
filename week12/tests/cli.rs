@@ -156,3 +156,72 @@ fn cli_rejects_unknown_mode() {
     let stderr = String::from_utf8(output.stderr).unwrap();
     assert!(stderr.contains("not implemented"), "stderr: {stderr}");
 }
+
+#[test]
+fn cli_bnb_export_labels_writes_dataset() {
+    let dir = tempfile::tempdir().unwrap();
+    let out = dir.path().join("bnb");
+    let output = run(&[
+        "--mode",
+        "bnb",
+        "--policy",
+        "strong",
+        "--spins",
+        "12",
+        "--edges",
+        "20",
+        "--count",
+        "2",
+        "--seed",
+        "2026",
+        "--export-labels",
+        "--out",
+        out.to_str().unwrap(),
+    ]);
+    assert!(
+        output.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let dataset: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(out.join("dataset.json")).unwrap()).unwrap();
+    assert_eq!(dataset["schema"], "branchopt/labels@1");
+    assert_eq!(dataset["features"].as_array().unwrap().len(), 12);
+    assert!(!dataset["nodes"].as_array().unwrap().is_empty());
+}
+
+#[test]
+fn cli_export_labels_requires_bnb_strong() {
+    let dir = tempfile::tempdir().unwrap();
+    let base = [
+        "--spins",
+        "12",
+        "--edges",
+        "20",
+        "--count",
+        "1",
+        "--seed",
+        "1",
+        "--export-labels",
+    ];
+
+    // gap mode rejects the flag
+    let mut args = vec!["--mode", "gap"];
+    args.extend(base);
+    args.extend(["--out", dir.path().to_str().unwrap()]);
+    let output = run(&args);
+    assert!(!output.status.success());
+    assert!(String::from_utf8(output.stderr)
+        .unwrap()
+        .contains("only valid with --mode bnb"),);
+
+    // bnb with most-frac has no child gains
+    let mut args = vec!["--mode", "bnb", "--policy", "most-frac"];
+    args.extend(base);
+    args.extend(["--out", dir.path().to_str().unwrap()]);
+    let output = run(&args);
+    assert!(!output.status.success());
+    assert!(String::from_utf8(output.stderr)
+        .unwrap()
+        .contains("requires --policy strong"),);
+}

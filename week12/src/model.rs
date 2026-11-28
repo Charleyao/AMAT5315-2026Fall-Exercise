@@ -32,6 +32,8 @@ fn infeasible(status: HighsModelStatus) -> bool {
 pub struct SolveResult {
     pub x: Vec<f64>,
     pub z: Vec<f64>,
+    /// Row duals in model order (four consecutive rows per bond).
+    pub row_duals: Vec<f64>,
     /// Objective value recomputed from `x` and `z`, not taken from HiGHS.
     pub energy: f64,
     pub runtime_ms: f64,
@@ -151,6 +153,7 @@ fn solve_raw(
 
     let solution = solved.get_solution();
     let columns = solution.columns();
+    let row_duals = solution.dual_rows().to_vec();
     let mut x: Vec<f64> = columns[..n].to_vec();
     let z: Vec<f64> = columns[n..n + nb].to_vec();
 
@@ -171,6 +174,7 @@ fn solve_raw(
     Ok(Some(SolveResult {
         x,
         z,
+        row_duals,
         energy,
         runtime_ms,
     }))

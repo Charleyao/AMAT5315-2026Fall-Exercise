@@ -50,6 +50,123 @@ pub struct BnbParams {
     pub count: usize,
 }
 
+/// Label export is capped at this many nodes per instance.
+pub const MAX_LABELS_PER_INSTANCE: usize = 80;
+/// Instances below this id are training data; the rest are validation.
+pub const TRAIN_INSTANCES: u64 = 36;
+
+/// Split assignment required by the design.
+pub fn split_for(instance_id: u64) -> &'static str {
+    if instance_id < TRAIN_INSTANCES {
+        "train"
+    } else {
+        "validate"
+    }
+}
+
+/// Names of the 12 candidate features, in the design's order.
+pub const FEATURE_NAMES: [&str; 12] = [
+    "x_val",
+    "frac_dist",
+    "field_h",
+    "abs_field_h",
+    "deg_norm",
+    "bond_bias",
+    "eff_field",
+    "abs_eff_field",
+    "mean_bond_dual",
+    "mean_bond_gap",
+    "mean_nbr_frac",
+    "gap_ratio",
+];
+
+/// Per-spin graph context (static for an instance).
+#[derive(Debug, Clone)]
+pub struct FeatureContext {
+    pub degrees: Vec<usize>,
+    pub d_max: usize,
+}
+
+impl FeatureContext {
+    pub fn new(instance: &Instance) -> Self {
+        let mut degrees = vec![0usize; instance.n];
+        for bond in &instance.bonds {
+            degrees[bond.u] += 1;
+            degrees[bond.v] += 1;
+        }
+        let d_max = degrees.iter().copied().max().unwrap_or(0);
+        Self { degrees, d_max }
+    }
+}
+
+/// The 12 spin-graph features of one candidate spin at one node.
+#[derive(Debug, Clone, Serialize)]
+pub struct CandidateFeatures {
+    pub x_val: f64,
+    pub frac_dist: f64,
+    pub field_h: f64,
+    pub abs_field_h: f64,
+    pub deg_norm: f64,
+    pub bond_bias: f64,
+    pub eff_field: f64,
+    pub abs_eff_field: f64,
+    pub mean_bond_dual: f64,
+    pub mean_bond_gap: f64,
+    pub mean_nbr_frac: f64,
+    pub gap_ratio: f64,
+}
+
+/// Probe result of one candidate spin: both child gains and how many of the
+/// two trial children were pruned/infeasible.
+#[derive(Debug, Clone, Copy)]
+pub struct CandidateProbe {
+    pub spin: usize,
+    pub gains: [f64; 2],
+    pub pruned_children: usize,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct LabelCandidate {
+    pub spin: usize,
+    pub gains: [f64; 2],
+    pub score: f64,
+    pub pruned_children: usize,
+    pub features: CandidateFeatures,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct LabelNode {
+    pub instance: u64,
+    pub split: &'static str,
+    pub node: usize,
+    pub depth: usize,
+    pub lp_bound: f64,
+    pub incumbent: Option<f64>,
+    pub chosen_spin: usize,
+    pub candidates: Vec<LabelCandidate>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct LabelSummary {
+    pub train_nodes: usize,
+    pub validate_nodes: usize,
+    pub train_candidates: usize,
+    pub validate_candidates: usize,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct Dataset {
+    pub schema: String,
+    pub mode: String,
+    pub policy: &'static str,
+    pub seed: u64,
+    pub parameters: BnbParameters,
+    pub features: Vec<&'static str>,
+    pub max_nodes_per_instance: usize,
+    pub summary: LabelSummary,
+    pub nodes: Vec<LabelNode>,
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct WorkshopNode {
     pub node: usize,
@@ -139,21 +256,22 @@ fn most_frac(free: &[usize], x: &[f64]) -> usize {
 }
 
 /// Specified gain: child bound minus parent bound, or 1e6 when the child is
-/// infeasible or would be pruned by the current incumbent.
+/// infeasible or would be pruned by the current incumbent.  The flag reports
+/// the pruned/infeasible case for the label export.
 fn strong_gain(
     child: Option<&model::SolveResult>,
     parent_bound: f64,
     incumbent: Option<f64>,
-) -> f64 {
+) -> (f64, bool) {
     match child {
-        None => 1e6,
+        None => (1e6, true),
         Some(child) => {
             if let Some(incumbent) = incumbent {
                 if child.energy >= incumbent - 1e-6 {
-                    return 1e6;
+                    return (1e6, true);
                 }
             }
-            child.energy - parent_bound
+            (child.energy - parent_bound, false)
         }
     }
 }
@@ -161,6 +279,9 @@ fn strong_gain(
 /// Strong branching: probe both children of every free spin, maximise
 /// max(d0, 1e-6) * max(d1, 1e-6); ties keep the lowest index.  Probes are
 /// counted but never update the incumbent.
+///
+/// The per-candidate probes are returned so the label export can reuse them
+/// without any extra LP solves (search decisions are unaffected).
 fn strong_branch(
     instance: &Instance,
     free: &[usize],
@@ -168,38 +289,146 @@ fn strong_branch(
     parent_bound: f64,
     incumbent: Option<f64>,
     lp_solves: &mut usize,
-) -> Result<usize> {
+) -> Result<(usize, Vec<CandidateProbe>)> {
     let mut best_spin = free[0];
     let mut best_score = f64::NEG_INFINITY;
+    let mut probes = Vec::with_capacity(free.len());
 
     for &i in free {
         let mut gains = [0.0_f64; 2];
+        let mut pruned_children = 0usize;
         for (k, value) in [0.0_f64, 1.0].into_iter().enumerate() {
             *lp_solves += 1;
             let mut child = bounds.to_vec();
             child[i] = (value, value);
             let probe = model::solve_lp_bounded(instance, &child)?;
-            gains[k] = strong_gain(probe.as_ref(), parent_bound, incumbent);
+            let (gain, pruned) = strong_gain(probe.as_ref(), parent_bound, incumbent);
+            gains[k] = gain;
+            if pruned {
+                pruned_children += 1;
+            }
         }
         let score = gains[0].max(1e-6) * gains[1].max(1e-6);
         if score > best_score {
             best_spin = i;
             best_score = score;
         }
+        probes.push(CandidateProbe {
+            spin: i,
+            gains,
+            pruned_children,
+        });
     }
-    Ok(best_spin)
+    Ok((best_spin, probes))
 }
 
-/// Depth-first Branch-and-Bound with no initial incumbent.
+/// Compute the design's 12 features for candidate `spin` at the current node.
+pub fn candidate_features(
+    instance: &Instance,
+    ctx: &FeatureContext,
+    lp: &model::SolveResult,
+    spin: usize,
+    incumbent: Option<f64>,
+    node_bound: f64,
+) -> CandidateFeatures {
+    let clamped: Vec<f64> = lp.x.iter().map(|v| v.clamp(0.0, 1.0)).collect();
+    let spins: Vec<f64> = clamped.iter().map(|x| 1.0 - 2.0 * x).collect();
+    let frac = |v: f64| 2.0 * v.min(1.0 - v);
+
+    let x_i = clamped[spin];
+    let deg = ctx.degrees[spin];
+    let h = instance.fields[spin] as f64;
+    let d_dual = lp
+        .row_duals
+        .iter()
+        .fold(1e-9_f64, |acc, dual| acc.max(dual.abs()));
+
+    let mut positive = 0usize;
+    let mut negative = 0usize;
+    let mut eff_sum = h;
+    let mut dual_sum = 0.0_f64;
+    let mut gap_sum = 0.0_f64;
+    let mut nbr_frac_sum = 0.0_f64;
+
+    for (e, bond) in instance.bonds.iter().enumerate() {
+        let neighbor = if bond.u == spin {
+            Some(bond.v)
+        } else if bond.v == spin {
+            Some(bond.u)
+        } else {
+            None
+        };
+        let Some(j) = neighbor else { continue };
+
+        if bond.j > 0 {
+            positive += 1;
+        } else if bond.j < 0 {
+            negative += 1;
+        }
+        eff_sum += bond.j as f64 * spins[j];
+
+        let dual_abs: f64 = (0..4)
+            .map(|r| lp.row_duals.get(4 * e + r).copied().unwrap_or(0.0).abs())
+            .sum();
+        dual_sum += dual_abs / d_dual;
+
+        let z = lp.z.get(e).copied().unwrap_or(0.0);
+        gap_sum += (z - 0.5 * (1.0 - spins[spin] * spins[j])).abs();
+
+        nbr_frac_sum += frac(clamped[j]);
+    }
+
+    let per_deg = |value: f64| if deg == 0 { 0.0 } else { value / deg as f64 };
+    let eff_field = eff_sum / (deg as f64 + 1.0);
+    let gap_ratio = match incumbent {
+        None => 1.0,
+        Some(best) => ((best - node_bound) / best.abs().max(1.0)).clamp(0.0, 2.0),
+    };
+
+    CandidateFeatures {
+        x_val: x_i,
+        frac_dist: frac(x_i),
+        field_h: h,
+        abs_field_h: h.abs(),
+        deg_norm: deg as f64 / ctx.d_max.max(1) as f64,
+        bond_bias: (positive as f64 - negative as f64) / deg.max(1) as f64,
+        eff_field,
+        abs_eff_field: eff_field.abs(),
+        mean_bond_dual: per_deg(dual_sum),
+        mean_bond_gap: per_deg(gap_sum),
+        mean_nbr_frac: per_deg(nbr_frac_sum),
+        gap_ratio,
+    }
+}
+
+/// Depth-first Branch-and-Bound with Strong-Branching label export.
+pub fn search_with_labels(
+    instance: &Instance,
+    policy: Policy,
+) -> Result<(SearchOutcome, Vec<LabelNode>)> {
+    search_impl(instance, policy, true)
+}
+
+/// Depth-first Branch-and-Bound (the validated path, no label recording).
 pub fn search(instance: &Instance, policy: Policy) -> Result<SearchOutcome> {
+    search_impl(instance, policy, false).map(|(outcome, _)| outcome)
+}
+
+fn search_impl(
+    instance: &Instance,
+    policy: Policy,
+    export: bool,
+) -> Result<(SearchOutcome, Vec<LabelNode>)> {
     let n = instance.n;
-    let mut stack: Vec<Vec<(f64, f64)>> = vec![vec![(0.0, 1.0); n]];
+    let feature_ctx = export.then(|| FeatureContext::new(instance));
+    let mut labels: Vec<LabelNode> = Vec::new();
+    let mut stack: Vec<(Vec<(f64, f64)>, usize)> = vec![(vec![(0.0, 1.0); n], 0)];
     let mut incumbent: Option<f64> = None;
     let mut best_spins: Vec<f64> = Vec::new();
     let mut nodes = 0usize;
     let mut lp_solves = 0usize;
 
-    while let Some(bounds) = stack.pop() {
+    while let Some((bounds, depth)) = stack.pop() {
         nodes += 1;
         lp_solves += 1;
         let lp = match model::solve_lp_bounded(instance, &bounds)? {
@@ -228,12 +457,44 @@ pub fn search(instance: &Instance, policy: Policy) -> Result<SearchOutcome> {
             continue;
         }
 
-        let branch_spin = match policy {
-            Policy::MostFrac => most_frac(&free, &lp.x),
+        let (branch_spin, probes) = match policy {
+            Policy::MostFrac => (most_frac(&free, &lp.x), Vec::new()),
             Policy::Strong => {
                 strong_branch(instance, &free, &bounds, bound, incumbent, &mut lp_solves)?
             }
         };
+
+        // Label export reuses the probes above: no extra LP solves and no
+        // effect on the chosen spin, child order or pruning.
+        if export
+            && policy == Policy::Strong
+            && free.len() >= 2
+            && labels.len() < MAX_LABELS_PER_INSTANCE
+        {
+            let ctx = feature_ctx
+                .as_ref()
+                .expect("feature context is built when exporting");
+            let candidates = probes
+                .iter()
+                .map(|probe| LabelCandidate {
+                    spin: probe.spin,
+                    gains: probe.gains,
+                    score: probe.gains[0].max(1e-6) * probe.gains[1].max(1e-6),
+                    pruned_children: probe.pruned_children,
+                    features: candidate_features(instance, ctx, &lp, probe.spin, incumbent, bound),
+                })
+                .collect();
+            labels.push(LabelNode {
+                instance: instance.id,
+                split: split_for(instance.id),
+                node: nodes - 1,
+                depth,
+                lp_bound: bound,
+                incumbent,
+                chosen_spin: branch_spin,
+                candidates,
+            });
+        }
 
         // Visit the child nearer the LP value first; at 0.5 visit x = 1 first.
         let value = lp.x[branch_spin];
@@ -242,17 +503,20 @@ pub fn search(instance: &Instance, policy: Policy) -> Result<SearchOutcome> {
         for child_value in order.into_iter().rev() {
             let mut child = bounds.clone();
             child[branch_spin] = (child_value, child_value);
-            stack.push(child);
+            stack.push((child, depth + 1));
         }
     }
 
     let energy = incumbent.expect("Branch-and-Bound must find an integral solution");
-    Ok(SearchOutcome {
-        energy,
-        spins: best_spins,
-        nodes,
-        lp_solves,
-    })
+    Ok((
+        SearchOutcome {
+            energy,
+            spins: best_spins,
+            nodes,
+            lp_solves,
+        },
+        labels,
+    ))
 }
 
 /// Trace: root LP, split on x2, visit x2 <= 2 first, then x2 >= 3.
@@ -387,7 +651,13 @@ fn mean(values: &[f64]) -> f64 {
 }
 
 /// Run `--mode bnb`, write `<out>/run.json`, and return the stdout rows.
-pub fn run_bnb(params: BnbParams, seed: u64, policy: Policy, out: &Path) -> Result<Vec<Row>> {
+pub fn run_bnb(
+    params: BnbParams,
+    seed: u64,
+    policy: Policy,
+    out: &Path,
+    export_labels: bool,
+) -> Result<Vec<Row>> {
     if params.count == 0 {
         bail!("count must be at least 1");
     }
@@ -401,6 +671,9 @@ pub fn run_bnb(params: BnbParams, seed: u64, policy: Policy, out: &Path) -> Resu
             params.spins,
             params.edges
         );
+    }
+    if export_labels && policy != Policy::Strong {
+        bail!("--export-labels requires --policy strong (only Strong Branching has child gains)");
     }
 
     let mut rows = Vec::new();
@@ -432,11 +705,17 @@ pub fn run_bnb(params: BnbParams, seed: u64, policy: Policy, out: &Path) -> Resu
 
     // --- random instances ------------------------------------------------
     let mut evidence = Vec::with_capacity(params.count);
+    let mut label_nodes: Vec<LabelNode> = Vec::new();
     for id in 0..params.count {
         let instance = Instance::generate(seed, id as u64, params.spins, params.edges)?;
         let start = Instant::now();
-        let outcome = search(&instance, policy)?;
+        let (outcome, labels) = if export_labels {
+            search_with_labels(&instance, policy)?
+        } else {
+            (search(&instance, policy)?, Vec::new())
+        };
         let runtime_ms = start.elapsed().as_secs_f64() * 1e3;
+        label_nodes.extend(labels);
 
         // HiGHS MILP is the reference optimum for the error column.
         let highs = model::solve_spinglass(&instance, true)?;
@@ -537,6 +816,64 @@ pub fn run_bnb(params: BnbParams, seed: u64, policy: Policy, out: &Path) -> Resu
         out.join("run.json"),
         serde_json::to_string_pretty(&run)? + "\n",
     )?;
+
+    if export_labels {
+        let label_summary = LabelSummary {
+            train_nodes: label_nodes.iter().filter(|n| n.split == "train").count(),
+            validate_nodes: label_nodes.iter().filter(|n| n.split == "validate").count(),
+            train_candidates: label_nodes
+                .iter()
+                .filter(|n| n.split == "train")
+                .map(|n| n.candidates.len())
+                .sum(),
+            validate_candidates: label_nodes
+                .iter()
+                .filter(|n| n.split == "validate")
+                .map(|n| n.candidates.len())
+                .sum(),
+        };
+
+        for (metric, value) in [
+            ("labels.train_nodes", label_summary.train_nodes as f64),
+            ("labels.validate_nodes", label_summary.validate_nodes as f64),
+            (
+                "labels.train_candidates",
+                label_summary.train_candidates as f64,
+            ),
+            (
+                "labels.validate_candidates",
+                label_summary.validate_candidates as f64,
+            ),
+        ] {
+            rows.push(Row {
+                mode: MODE_BNB.into(),
+                metric: metric.into(),
+                value: format!("{value:.0}"),
+                runtime_ms: 0.0,
+            });
+        }
+
+        let dataset = Dataset {
+            schema: "branchopt/labels@1".into(),
+            mode: MODE_BNB.into(),
+            policy: policy.as_str(),
+            seed,
+            parameters: BnbParameters {
+                spins: params.spins,
+                edges: params.edges,
+                count: params.count,
+                policy: policy.as_str(),
+            },
+            features: FEATURE_NAMES.to_vec(),
+            max_nodes_per_instance: MAX_LABELS_PER_INSTANCE,
+            summary: label_summary,
+            nodes: label_nodes,
+        };
+        fs::write(
+            out.join("dataset.json"),
+            serde_json::to_string_pretty(&dataset)? + "\n",
+        )?;
+    }
 
     Ok(rows)
 }

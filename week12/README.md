@@ -19,6 +19,10 @@ cargo build --offline
     --count 16 --seed 2026 --out artifacts/bnb-most-frac
 ./target/debug/branchopt --mode bnb --policy strong --spins 22 --edges 52 \
     --count 16 --seed 2026 --out artifacts/bnb-strong
+
+# Strong Branching training labels for Part 3
+./target/debug/branchopt --mode bnb --policy strong --spins 22 --edges 52 \
+    --count 48 --seed 2026 --export-labels --out artifacts/bnb-labels
 ```
 
 Every command writes a tab-separated table to stdout (`mode, metric, value,
@@ -132,6 +136,29 @@ branching cuts the tree by ~3.1x but needs ~5.9x more LP solves, so on these
 small instances most-frac is ~5.9x faster in wall-clock time.  Reruns
 reproduce energies, node counts and LP counts exactly (only timings vary).
 
+## Label export (`--export-labels`)
+
+Only valid with `--mode bnb --policy strong`: the labels are the child gains
+that strong branching already probes, so export adds no LP solves and cannot
+change the search.  The flag writes `<out>/dataset.json` alongside `run.json`.
+
+- Up to 80 nodes per instance with at least 2 free-spin candidates are
+  recorded (first ones in DFS order).
+- Instances 0-35 are `train`, 36-47 are `validate`; every node records its
+  instance, split, DFS node ordinal, depth, parent bound, incumbent, the
+  chosen spin and every candidate.
+- Each candidate stores `gains` (0/1 child), `score =
+  max(g0,1e-6)*max(g1,1e-6)`, `pruned_children`, and the 12 features
+  `x_val, frac_dist, field_h, abs_field_h, deg_norm, bond_bias, eff_field,
+  abs_eff_field, mean_bond_dual, mean_bond_gap, mean_nbr_frac, gap_ratio`
+  exactly as defined in the design (duals come from the node LP).
+
+The 48-instance run used for Part 3 records 360 nodes (276 train, 84
+validate) and 6,514 candidates (4,952 train, 1,562 validate); the largest
+per-instance count is 19, well under the 80 cap.  Its search metrics are
+identical to the validated `bnb_strong` run (same energies, nodes, LP solves
+and spins for all 48 instances), and Part 1 still reports mean gap 13.75.
+
 ## Figure
 
 ```sh
@@ -188,6 +215,7 @@ src/bnb.rs              Branch-and-Bound, policies, workshop trace
 src/main.rs             CLI
 tests/gap.rs            Part 1 unit/integration tests
 tests/bnb.rs            B&B, policy and trace tests
+tests/labels.rs         feature formulas, splits and export invariance
 tests/cli.rs            binary contract tests
 plot_gap.py             two-panel figure from artifacts/gap/run.json
 ```

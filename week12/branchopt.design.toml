@@ -75,3 +75,30 @@ and visiting x2 <= 2 first. Save each branch, status, LP bound and variable
 values. For each random spin glass record energy, error against HiGHS,
 nodes, LP solves and elapsed search time.
 """
+
+[args.labels]
+export-labels = "record Strong Branching training data in bnb mode; default off"
+
+[benchmark.bnb.features]
+labels = """
+Record nodes with at least 2 candidates, at most 80 per instance. Instances 0 to
+35 train and instances 36 to 47 validate. For each candidate spin i store its two
+child gains, its product score, how many trial children were pruned, and these
+12 features (let x_v be clamped to [0, 1], s_v = 1 - 2 x_v, deg(i) = incident
+bond count, d_max = max_v deg(v), and d_dual = max(1e-9, max_r |dual_r|)):
+  x_val           x_i
+  frac_dist       2 min(x_i, 1 - x_i)
+  field_h         local field h_i
+  abs_field_h     |h_i|
+  deg_norm        deg(i) / max(1, d_max)
+  bond_bias       (count(J_e > 0) - count(J_e < 0)) / max(1, deg(i)) over i's bonds
+  eff_field       (h_i + sum_(e=(i,j)) J_e s_j) / (deg(i) + 1)
+  abs_eff_field   |eff_field|
+  mean_bond_dual  mean over i's bonds e of (sum of the 4 |dual_(e,r)|) / d_dual
+  mean_bond_gap   mean over i's bonds e=(i,j) of |z_e - 0.5 (1 - s_i s_j)|
+  mean_nbr_frac   mean over i's neighbors j of frac_dist_j (0 if j is fixed)
+  gap_ratio       clamp((z_best - z_node) / max(|z_best|, 1), 0, 2); 1 if no incumbent
+"""
+
+[writes.labels]
+"<out>/dataset.json" = "the recorded training and validation nodes, in full precision"

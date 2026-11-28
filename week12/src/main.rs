@@ -25,6 +25,10 @@ struct Cli {
     #[arg(long, value_name = "POLICY")]
     policy: Option<String>,
 
+    /// Record Strong Branching training data in <out>/dataset.json (bnb only).
+    #[arg(long)]
+    export_labels: bool,
+
     /// Number of spins n of each random instance.
     #[arg(long, value_name = "N")]
     spins: usize,
@@ -54,6 +58,9 @@ fn main() -> Result<()> {
             if cli.policy.is_some() {
                 bail!("--policy is only valid with --mode bnb");
             }
+            if cli.export_labels {
+                bail!("--export-labels is only valid with --mode bnb --policy strong");
+            }
             let params = GapParams {
                 spins: cli.spins,
                 edges: cli.edges,
@@ -72,7 +79,7 @@ fn main() -> Result<()> {
                 edges: cli.edges,
                 count: cli.count,
             };
-            run_bnb(params, cli.seed, policy, &cli.out)?
+            run_bnb(params, cli.seed, policy, &cli.out, cli.export_labels)?
         }
         other => bail!(
             "unknown --mode {other:?}; supported modes: {MODE_GAP}, {MODE_BNB} (eval is not implemented yet)"

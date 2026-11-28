@@ -103,7 +103,7 @@ fn run_bnb_writes_trace_and_evidence() {
         edges: 20,
         count: 2,
     };
-    let rows = run_bnb(params, 2026, Policy::MostFrac, dir.path()).unwrap();
+    let rows = run_bnb(params, 2026, Policy::MostFrac, dir.path(), false).unwrap();
 
     let table = format_table(&rows);
     assert_eq!(

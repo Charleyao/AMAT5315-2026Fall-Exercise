@@ -3,3 +3,4 @@
 # Raw evidence produced by branchopt runs.
 /artifacts/
 /runs/
+.pytest_cache/

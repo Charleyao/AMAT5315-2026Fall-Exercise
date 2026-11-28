@@ -159,6 +159,36 @@ per-instance count is 19, well under the 80 cap.  Its search metrics are
 identical to the validated `bnb_strong` run (same energies, nodes, LP solves
 and spins for all 48 instances), and Part 1 still reports mean gap 13.75.
 
+## Branch-score model (`train_branch.py`)
+
+Implements `train_branch.design.toml`: a shared 12-48-1 `tanh` MLP scores
+every candidate spin, trained with masked softmax cross-entropy against the
+uniform-over-ties Strong Branching target, Adam (lr 4e-3, batch 64, 120
+epochs, seed 2026), and weight decay 2e-4 on weights only.  JAX runs in
+float64 on CPU.
+
+```sh
+uv run --with jax==0.12.1 python train_branch.py \
+    --dataset artifacts/bnb_strong/dataset.json --out artifacts/model.json
+```
+
+The dataset (`artifacts/bnb_strong/dataset.json`, copied from the label run)
+has 276 training nodes over 36 instances and 84 validation nodes over 12
+instances, with zero instance overlap.  Standardization uses training-candidate
+mean/std with a 1e-6 floor.
+
+Training results: initial cross-entropy 3.0323 (train) / 3.0375 (validation);
+final 1.5718 / 1.7672; the best checkpoint (epoch 1 and every fifth epoch) is
+**epoch 95 with validation cross-entropy 1.7461**.  `model.json` stores the
+weights, training mean/std, the full 120-epoch history and 6 validation parity
+probes (features, logits, probabilities).  Reruns are bit-identical, and a
+pure-numpy forward pass reproduces the saved validation CE and every probe
+(logit difference < 2e-15).
+
+```sh
+uv run --with jax==0.12.1 --with pytest python -m pytest -q test_train_branch.py
+```
+
 ## Figure
 
 ```sh
